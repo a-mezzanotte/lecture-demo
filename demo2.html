@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>つまみで損失を下げる（2変数）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* 講義スライド（Beamer Madrid）の青に合わせた，教室で読みやすい実用的な画面．左に操作，右に図 */
+  --bg: #f4f5fa;
+  --surface: #ffffff;
+  --ink: #1c2040;
+  --muted: #5d6386;
+  --line: #d9dcec;
+  --accent: #3338a8;
+  --accent-soft: #e5e6f6;
+  --hot: #cf2f2b;
+  --good: #1f8a4c;
+  --font-display: "BIZ UDPGothic", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --font-body: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12142a; --surface: #1b1e3a; --ink: #e8e9f6; --muted: #a3a7c8;
+    --line: #2f3360; --accent: #8f94ff; --accent-soft: #272b5a; --hot: #ff6b63; --good: #4cc983;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12142a; --surface: #1b1e3a; --ink: #e8e9f6; --muted: #a3a7c8;
+  --line: #2f3360; --accent: #8f94ff; --accent-soft: #272b5a; --hot: #ff6b63; --good: #4cc983;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.6;
+  padding: 16px clamp(16px, 3vw, 32px) 32px;
+}
+h1 { font-family: var(--font-display); text-wrap: balance; margin: 0; font-size: clamp(1.3rem, 2.4vw, 1.7rem); }
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
+header { display: grid; gap: 6px; }
+.formula { color: var(--muted); font-size: 0.95rem; margin: 0; }
+.formula i { font-family: "Times New Roman", serif; font-size: 1.08em; color: var(--ink); }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+main { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 14px; }
+.slider { display: grid; gap: 4px; }
+.slider-head { display: flex; justify-content: space-between; align-items: baseline; }
+.slider-head label { font-family: "Times New Roman", serif; font-style: italic; font-size: 1.3rem; }
+.slider-head output { font-variant-numeric: tabular-nums; font-size: 1.1rem; font-weight: 500; }
+input[type="range"] { width: 100%; height: 32px; accent-color: var(--accent); margin: 0; }
+.range-ends { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.loss { border-radius: 10px; background: var(--accent-soft); padding: 12px 14px; display: grid; gap: 2px; }
+.loss .label { font-size: 0.85rem; color: var(--muted); }
+.loss .line { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.loss .value { font-size: 2.4rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; color: var(--accent); }
+.diff { display: grid; line-height: 1.25; visibility: hidden; }
+.diff.show { visibility: visible; }
+.diff small { font-size: 0.75rem; color: var(--muted); }
+.diff span { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.diff.down span { color: var(--good); } .diff.up span { color: var(--hot); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+button.act {
+  font: inherit; font-size: 0.92rem; border-radius: 8px; padding: 8px 14px; cursor: pointer;
+  border: 1px solid var(--accent); background: var(--surface); color: var(--accent);
+}
+.check { display: flex; gap: 8px; align-items: center; font-size: 0.92rem; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.note { font-size: 0.82rem; color: var(--muted); margin: 0; }
+.viz { display: grid; gap: 16px; }
+.figure { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 12px 8px; display: grid; gap: 6px; }
+.figure canvas { width: 100%; display: block; }
+.caption { font-size: 0.82rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>つまみで損失を下げる（2変数）</h1>
+    <p class="formula">
+      <i>L</i>(<i>w</i>, <i>b</i>) = (σ(0.2<i>w</i>+<i>b</i>) − 0)² + (σ(0.4<i>w</i>+<i>b</i>) − 1)² + (σ(0.6<i>w</i>+<i>b</i>) − 0)² + (σ(0.8<i>w</i>+<i>b</i>) − 1)²
+      ．つまみで <i>w</i> と <i>b</i> を動かし，損失 <i>L</i> をできるだけ小さくしてみよう．
+    </p>
+  </header>
+
+  <main>
+    <section class="panel" aria-label="操作">
+      <div class="slider">
+        <div class="slider-head"><label for="sw">w</label><output id="ow" for="sw">−10.00</output></div>
+        <input type="range" id="sw" min="-15" max="20" step="0.05" value="-10">
+        <div class="range-ends"><span>−15</span><span>20</span></div>
+      </div>
+      <div class="slider">
+        <div class="slider-head"><label for="sb">b</label><output id="ob" for="sb">4.00</output></div>
+        <input type="range" id="sb" min="-10" max="6" step="0.05" value="4">
+        <div class="range-ends"><span>−10</span><span>6</span></div>
+      </div>
+      <div class="loss" aria-live="polite">
+        <span class="label">損失 <i>L</i>(<i>w</i>, <i>b</i>)</span>
+        <div class="line">
+          <span class="value" id="lossv">—</span>
+          <span class="diff" id="diff"><small>前回との差</small><span id="diffv">0.000</span></span>
+        </div>
+      </div>
+      <p class="note">損失の値は，つまみから手を離したときに更新されます．動かしている間は，前回の値との差を表示します．</p>
+      <div class="row">
+        <button type="button" class="act" id="reset">はじめの位置に戻す</button>
+      </div>
+      <label class="check" for="showmap"><input type="checkbox" id="showmap" checked> 地形（損失の色分け）を表示する</label>
+    </section>
+
+    <section class="viz">
+      <div class="figure">
+        <canvas id="map" height="360" aria-label="上から見た損失の地形と現在地"></canvas>
+        <div class="caption">上から見た損失の地形（色が濃いほど損失が小さい）．白い丸が今の (<i>w</i>, <i>b</i>)．</div>
+      </div>
+      <div class="figure">
+        <canvas id="fit" height="230" aria-label="データと曲線"></canvas>
+        <div class="caption">データ（●）と，今の <i>w</i>, <i>b</i> での曲線 <i>y</i> = σ(<i>wx</i>+<i>b</i>)．点線の長さの2乗の和が損失．</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 問題の設定（スライドと同じ） ----
+  var X = [0.2, 0.4, 0.6, 0.8], T = [0, 1, 0, 1];
+  var WMIN = -15, WMAX = 20, BMIN = -10, BMAX = 6;
+  var INIT = { w: -10, b: 4 };
+  function sig(z) { return 1 / (1 + Math.exp(-z)); }
+  function loss(w, b) {
+    var s = 0;
+    for (var i = 0; i < 4; i++) { var d = sig(w * X[i] + b) - T[i]; s += d * d; }
+    return s;
+  }
+  // viridis（スライドの図と同じ色の並び）
+  var VIR = [[68,1,84],[71,44,122],[59,81,139],[44,113,142],[33,144,141],[39,173,129],[92,200,99],[170,220,50],[253,231,37]];
+  function viridis(t) {
+    t = Math.min(1, Math.max(0, t)) * (VIR.length - 1);
+    var i = Math.min(VIR.length - 2, Math.floor(t)), f = t - i, a = VIR[i], c = VIR[i + 1];
+    return [a[0] + (c[0] - a[0]) * f, a[1] + (c[1] - a[1]) * f, a[2] + (c[2] - a[2]) * f];
+  }
+  function fmt(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && parseFloat(s) !== 0 ? "−" : "") + s; }
+  function fmtS(v, d) { var s = Math.abs(v).toFixed(d); if (parseFloat(s) === 0) return "±" + s; return (v < 0 ? "−" : "+") + s; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var sw = $("sw"), sb = $("sb");
+  // committed：最後につまみから手を離したときの損失
+  var state = { w: INIT.w, b: INIT.b, committed: loss(INIT.w, INIT.b) };
+
+  // ---- 地形の画像（大きさが変わったときだけ計算し直す） ----
+  var mapCache = null;
+  function buildMap(nx, ny) {
+    var vals = new Float64Array(nx * ny), lo = Infinity, hi = -Infinity;
+    for (var j = 0; j < ny; j++) {
+      var b = BMAX - (j + 0.5) / ny * (BMAX - BMIN);
+      for (var i = 0; i < nx; i++) {
+        var w = WMIN + (i + 0.5) / nx * (WMAX - WMIN), v = loss(w, b);
+        vals[j * nx + i] = v; if (v < lo) lo = v; if (v > hi) hi = v;
+      }
+    }
+    var off = document.createElement("canvas"); off.width = nx; off.height = ny;
+    var octx = off.getContext("2d"), img = octx.createImageData(nx, ny);
+    for (var k = 0; k < nx * ny; k++) {
+      var c = viridis((vals[k] - lo) / (hi - lo));
+      img.data[4 * k] = c[0]; img.data[4 * k + 1] = c[1]; img.data[4 * k + 2] = c[2]; img.data[4 * k + 3] = 255;
+    }
+    octx.putImageData(img, 0, 0);
+    return { canvas: off, nx: nx, ny: ny, lo: lo, hi: hi };
+  }
+
+  function setupCanvas(cv) {
+    if (!cv.dataset.h) cv.dataset.h = cv.getAttribute("height");
+    var dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = parseFloat(cv.dataset.h);
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.height = h + "px";
+    }
+    var ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx: ctx, w: w, h: h };
+  }
+
+  function drawMap() {
+    var cv = $("map"), s = setupCanvas(cv), ctx = s.ctx;
+    var pad = { l: 44, r: 54, t: 10, b: 34 }, pw = s.w - pad.l - pad.r, ph = s.h - pad.t - pad.b;
+    ctx.clearRect(0, 0, s.w, s.h);
+    var ink = css("--ink"), muted = css("--muted"), line = css("--line");
+    var nx = Math.max(40, Math.round(pw / 2)), ny = Math.max(20, Math.round(ph / 2));
+    if (!mapCache || mapCache.nx !== nx || mapCache.ny !== ny) mapCache = buildMap(nx, ny);
+    if ($("showmap").checked) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(mapCache.canvas, pad.l, pad.t, pw, ph);
+    } else {
+      ctx.fillStyle = css("--accent-soft"); ctx.fillRect(pad.l, pad.t, pw, ph);
+      ctx.fillStyle = muted; ctx.font = "14px " + css("--font-body"); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("地形は隠しています", pad.l + pw / 2, pad.t + ph / 2);
+    }
+    ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.strokeRect(pad.l + 0.5, pad.t + 0.5, pw - 1, ph - 1);
+    // 目盛り
+    ctx.fillStyle = muted; ctx.font = "12px " + css("--font-body");
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    [-15, -10, -5, 0, 5, 10, 15, 20].forEach(function (v) {
+      var x = pad.l + (v - WMIN) / (WMAX - WMIN) * pw;
+      ctx.fillRect(x, pad.t + ph, 1, 4); ctx.fillText(fmt(v, 0), x, pad.t + ph + 6);
+    });
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    [-10, -5, 0, 5].forEach(function (v) {
+      var y = pad.t + (BMAX - v) / (BMAX - BMIN) * ph;
+      ctx.fillRect(pad.l - 4, y, 4, 1); ctx.fillText(fmt(v, 0), pad.l - 7, y);
+    });
+    ctx.fillStyle = ink; ctx.font = "italic 15px 'Times New Roman', serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    ctx.fillText("w", pad.l + pw / 2, s.h - 2);
+    ctx.fillText("b", 12, pad.t + ph / 2);
+    // カラーバー
+    var cbx = pad.l + pw + 14, cbw = 10;
+    for (var k = 0; k < ph; k++) {
+      var c = viridis(1 - k / ph); ctx.fillStyle = "rgb(" + c.map(Math.round).join(",") + ")";
+      ctx.fillRect(cbx, pad.t + k, cbw, 1.5);
+    }
+    ctx.fillStyle = muted; ctx.font = "11px " + css("--font-body"); ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.fillText(mapCache.hi.toFixed(1), cbx + cbw + 3, pad.t + 6);
+    ctx.fillText(mapCache.lo.toFixed(2), cbx + cbw + 3, pad.t + ph - 6);
+    // 現在地
+    var px = pad.l + (state.w - WMIN) / (WMAX - WMIN) * pw, py = pad.t + (BMAX - state.b) / (BMAX - BMIN) * ph;
+    ctx.beginPath(); ctx.arc(px, py, 7, 0, 2 * Math.PI);
+    ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = css("--hot"); ctx.stroke();
+  }
+
+  function drawFit() {
+    var cv = $("fit"); if (!cv.clientWidth) return;
+    var s = setupCanvas(cv), ctx = s.ctx;
+    var pad = { l: 40, r: 12, t: 10, b: 30 }, pw = s.w - pad.l - pad.r, ph = s.h - pad.t - pad.b;
+    ctx.clearRect(0, 0, s.w, s.h);
+    function px(x) { return pad.l + x * pw; }
+    function py(y) { return pad.t + (1.05 - y) / 1.1 * ph; }
+    var muted = css("--muted"), line = css("--line"), accent = css("--accent"), hot = css("--hot"), ink = css("--ink");
+    ctx.strokeStyle = line; ctx.lineWidth = 1;
+    [0, 0.5, 1].forEach(function (v) { ctx.beginPath(); ctx.moveTo(pad.l, py(v)); ctx.lineTo(pad.l + pw, py(v)); ctx.stroke(); });
+    ctx.fillStyle = muted; ctx.font = "12px " + css("--font-body"); ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    [0, 0.5, 1].forEach(function (v) { ctx.fillText(v.toFixed(1), pad.l - 6, py(v)); });
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    [0, 0.2, 0.4, 0.6, 0.8, 1].forEach(function (v) { ctx.fillText(v.toFixed(1), px(v), pad.t + ph + 6); });
+    ctx.fillStyle = ink; ctx.font = "italic 15px 'Times New Roman', serif"; ctx.textBaseline = "alphabetic";
+    ctx.fillText("x", pad.l + pw / 2, s.h - 1);
+    ctx.strokeStyle = accent; ctx.lineWidth = 2.5; ctx.beginPath();
+    for (var k = 0; k <= 200; k++) { var x = k / 200, y = sig(state.w * x + state.b); if (k === 0) ctx.moveTo(px(x), py(y)); else ctx.lineTo(px(x), py(y)); }
+    ctx.stroke();
+    for (var i = 0; i < 4; i++) {
+      var yv = sig(state.w * X[i] + state.b);
+      ctx.setLineDash([4, 3]); ctx.strokeStyle = hot; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(px(X[i]), py(T[i])); ctx.lineTo(px(X[i]), py(yv)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(px(X[i]), py(T[i]), 6, 0, 2 * Math.PI); ctx.fillStyle = ink; ctx.fill();
+    }
+  }
+
+  // ---- 表示の更新 ----
+  // つまみを動かしている間（input）：値と図だけ更新し，損失は前回との差を出す
+  // つまみから手を離したとき（change）：損失の値を更新し，差を消す
+  function showValues() {
+    $("ow").textContent = fmt(state.w, 2);
+    $("ob").textContent = fmt(state.b, 2);
+    drawMap(); drawFit();
+  }
+  function showDiff() {
+    var d = loss(state.w, state.b) - state.committed, el = $("diff");
+    $("diffv").textContent = fmtS(d, 3);
+    el.className = "diff show " + (d < -5e-4 ? "down" : d > 5e-4 ? "up" : "");
+  }
+  function commit() {
+    state.committed = loss(state.w, state.b);
+    $("lossv").textContent = state.committed.toFixed(3);
+    $("diff").className = "diff";
+  }
+  sw.addEventListener("input", function () { state.w = parseFloat(sw.value); showValues(); showDiff(); });
+  sb.addEventListener("input", function () { state.b = parseFloat(sb.value); showValues(); showDiff(); });
+  sw.addEventListener("change", commit);
+  sb.addEventListener("change", commit);
+  $("reset").addEventListener("click", function () {
+    state.w = INIT.w; state.b = INIT.b; sw.value = INIT.w; sb.value = INIT.b; showValues(); commit();
+  });
+  $("showmap").addEventListener("change", drawMap);
+
+  function drawAll() { drawMap(); drawFit(); }
+  new ResizeObserver(drawAll).observe($("map"));
+  if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawAll);
+  new MutationObserver(drawAll).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+  showValues(); commit();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawAll);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7本のつまみと傾き（7変数）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* 講義スライド（Beamer Madrid）の青に合わせた実用的な画面．左に7本のつまみと傾き，右に図 */
+  --bg: #f4f5fa;
+  --surface: #ffffff;
+  --ink: #1c2040;
+  --muted: #5d6386;
+  --line: #d9dcec;
+  --accent: #3338a8;
+  --accent-soft: #e5e6f6;
+  --hot: #cf2f2b;
+  --good: #1f8a4c;
+  --font-display: "BIZ UDPGothic", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --font-body: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12142a; --surface: #1b1e3a; --ink: #e8e9f6; --muted: #a3a7c8;
+    --line: #2f3360; --accent: #8f94ff; --accent-soft: #272b5a; --hot: #ff6b63; --good: #4cc983;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12142a; --surface: #1b1e3a; --ink: #e8e9f6; --muted: #a3a7c8;
+  --line: #2f3360; --accent: #8f94ff; --accent-soft: #272b5a; --hot: #ff6b63; --good: #4cc983;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.6;
+  padding: 16px clamp(16px, 3vw, 32px) 32px;
+}
+h1 { font-family: var(--font-display); text-wrap: balance; margin: 0; font-size: clamp(1.3rem, 2.4vw, 1.7rem); }
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
+header { display: grid; gap: 6px; }
+.formula { color: var(--muted); font-size: 0.95rem; margin: 0; }
+i.m { font-family: "Times New Roman", serif; font-size: 1.08em; color: var(--ink); }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+main { display: grid; grid-template-columns: minmax(340px, 500px) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 14px; }
+.params { display: grid; grid-template-columns: 2.2em minmax(0, 1fr) 4.4em 10.6em; gap: 2px 10px; align-items: center; }
+.params .hd { font-size: 0.75rem; color: var(--muted); }
+.params .nm { font-family: "Times New Roman", serif; font-style: italic; font-size: 1.25rem; }
+.params .val { font-variant-numeric: tabular-nums; text-align: right; font-weight: 500; }
+.params .val.out { color: var(--hot); }
+.params input[type="range"] { width: 100%; height: 30px; accent-color: var(--accent); margin: 0; }
+.params .locked { opacity: 0.38; }
+.grad {
+  font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px; justify-content: flex-end;
+  border-radius: 6px; padding: 1px 6px;
+}
+.grad .num { min-width: 3.6em; text-align: right; }
+.grad svg { flex: none; overflow: visible; }
+.grad svg .axis { stroke: var(--line); stroke-width: 1; }
+.grad svg .shaft { stroke: var(--good); stroke-width: 3; stroke-linecap: round; }
+.grad svg .head { fill: var(--good); }
+body.nograd .grad { visibility: hidden; }
+.loss { border-radius: 10px; background: var(--accent-soft); padding: 12px 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.loss .label { font-size: 0.82rem; color: var(--muted); display: block; }
+.loss .line { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.loss .value { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; color: var(--accent); }
+.loss .delta { font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+.delta.down { color: var(--good); } .delta.up { color: var(--hot); }
+.diff { display: grid; line-height: 1.25; visibility: hidden; }
+.diff.show { visibility: visible; }
+.diff small { font-size: 0.75rem; color: var(--muted); }
+.diff span { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.diff.down span { color: var(--good); } .diff.up span { color: var(--hot); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+button.act {
+  font: inherit; font-size: 0.92rem; border-radius: 8px; padding: 8px 14px; cursor: pointer;
+  border: 1px solid var(--accent); background: var(--surface); color: var(--accent);
+}
+button.act.primary { background: var(--accent); color: var(--surface); }
+button.act[aria-pressed="true"] { background: var(--hot); border-color: var(--hot); color: #fff; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 0.92rem; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.mode { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 10px; }
+.etarow { display: grid; grid-template-columns: 2.2em minmax(0, 1fr) 5.2em; gap: 10px; align-items: center; }
+.etarow .nm { font-family: "Times New Roman", serif; font-style: italic; font-size: 1.3rem; }
+.etarow input { width: 100%; height: 30px; accent-color: var(--hot); margin: 0; }
+.etarow output { font-variant-numeric: tabular-nums; text-align: right; font-weight: 500; }
+.etarow.off { opacity: 0.38; }
+.note { font-size: 0.82rem; color: var(--muted); margin: 0; }
+.viz { display: grid; gap: 16px; }
+.figure { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 12px 8px; display: grid; gap: 6px; }
+.figure canvas { width: 100%; display: block; }
+.caption { font-size: 0.82rem; color: var(--muted); }
+</style>
+</head>
+<body class="nograd">
+<div class="wrap">
+  <header>
+    <h1>7本のつまみと傾き（7変数）</h1>
+    <p class="formula">
+      <i class="m">y</i> = σ(<i class="m">v</i>₁σ(<i class="m">w</i>₁<i class="m">x</i>+<i class="m">b</i>₁) + <i class="m">v</i>₂σ(<i class="m">w</i>₂<i class="m">x</i>+<i class="m">b</i>₂) + <i class="m">c</i>)，
+      損失 <i class="m">L</i> = Σ(<i class="m">y</i>(<i class="m">x<sub>n</sub></i>) − <i class="m">t<sub>n</sub></i>)²．
+      データは <i class="m">x</i> = 0.2, 0.4, 0.6, 0.8 に対して <i class="m">t</i> = 0, 1, 1, 0．
+    </p>
+  </header>
+
+  <main>
+    <section class="panel" aria-label="操作">
+      <div class="params" id="params">
+        <span class="hd">変数</span><span class="hd"></span><span class="hd" style="text-align:right">値</span><span class="hd" style="text-align:right">傾き</span>
+      </div>
+      <label class="check" for="showgrad"><input type="checkbox" id="showgrad"> 傾き（そのつまみの向きの傾き）を表示する</label>
+
+      <div class="loss" aria-live="polite">
+        <div>
+          <span class="label" id="lossLabel">損失 <i class="m">L</i></span>
+          <div class="line">
+            <span class="value" id="loss0">—</span>
+            <span class="diff" id="diff"><small>前回との差</small><span id="diffv">0.000</span></span>
+          </div>
+        </div>
+        <div id="lossMoveBox" hidden><span class="label">η だけ進んだ先の損失</span><span class="value" id="loss1">—</span> <span class="delta" id="delta"></span></div>
+      </div>
+      <p class="note" id="lossNote">損失の値は，つまみから手を離したときに更新されます．動かしている間は，前回の値との差を表示します．</p>
+
+      <div class="mode">
+        <div class="row" id="mainActions">
+          <button type="button" class="act primary" id="modeBtn" aria-pressed="false">傾きの −η 倍だけ進む</button>
+          <button type="button" class="act" id="reset">はじめの値に戻す</button>
+        </div>
+        <div class="row" id="modeActions" hidden>
+          <button type="button" class="act primary" id="commit">この η で進む</button>
+          <button type="button" class="act" id="revert">やめて元の点に戻る</button>
+        </div>
+        <div class="etarow off" id="etaRow">
+          <label class="nm" for="eta">η</label>
+          <input type="range" id="eta" min="0" max="1" step="0.001" value="0" disabled>
+          <output id="etaVal" for="eta">0</output>
+        </div>
+        <p class="note" id="modeNote">ボタンを押すと7本のつまみが動かせなくなり，代わりに η のつまみが動かせるようになります．</p>
+      </div>
+    </section>
+
+    <section class="viz">
+      <div class="figure">
+        <canvas id="phi" height="220" aria-label="η と損失の関係"></canvas>
+        <div class="caption">η を動かしたときの，進んだ先の損失．赤い点が今の η，点線が今いる点の損失．</div>
+      </div>
+      <div class="figure">
+        <canvas id="fit" height="220" aria-label="データと曲線"></canvas>
+        <div class="caption">データ（●）と，今の値での曲線 <i class="m">y</i>(<i class="m">x</i>)．</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  // ---- 問題の設定（スライドと同じ） ----
+  var X = [0.2, 0.4, 0.6, 0.8], T = [0, 1, 1, 0];
+  var P = [
+    { id: "w1", html: "w<sub>1</sub>", min: -40, max: 40 },
+    { id: "b1", html: "b<sub>1</sub>", min: -30, max: 30 },
+    { id: "w2", html: "w<sub>2</sub>", min: -40, max: 40 },
+    { id: "b2", html: "b<sub>2</sub>", min: -30, max: 30 },
+    { id: "v1", html: "v<sub>1</sub>", min: -15, max: 15 },
+    { id: "v2", html: "v<sub>2</sub>", min: -15, max: 15 },
+    { id: "c",  html: "c",              min: -15, max: 15 }
+  ];
+  var INIT = [6, -1, 6, -4, 3, -3, 0];
+  function sig(z) { return 1 / (1 + Math.exp(-z)); }
+  function out(p, x) { return sig(p[4] * sig(p[0] * x + p[1]) + p[5] * sig(p[2] * x + p[3]) + p[6]); }
+  function loss(p) { var s = 0; for (var i = 0; i < 4; i++) { var d = out(p, X[i]) - T[i]; s += d * d; } return s; }
+  // 解析的に求めた偏微分（合成関数の微分）
+  function grad(p) {
+    var g = [0, 0, 0, 0, 0, 0, 0];
+    for (var i = 0; i < 4; i++) {
+      var x = X[i], h1 = sig(p[0] * x + p[1]), h2 = sig(p[2] * x + p[3]);
+      var y = sig(p[4] * h1 + p[5] * h2 + p[6]), d = 2 * (y - T[i]) * y * (1 - y);
+      var e1 = d * p[4] * h1 * (1 - h1), e2 = d * p[5] * h2 * (1 - h2);
+      g[0] += e1 * x; g[1] += e1; g[2] += e2 * x; g[3] += e2; g[4] += d * h1; g[5] += d * h2; g[6] += d;
+    }
+    return g;
+  }
+  function fmt(v, d) { var s = Math.abs(v).toFixed(d); return (v < 0 && parseFloat(s) !== 0 ? "−" : "") + s; }
+  function fmtS(v, d) { var s = Math.abs(v).toFixed(d); if (parseFloat(s) === 0) return "±" + s; return (v < 0 ? "−" : "+") + s; }
+  function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  function niceCeil(v) {
+    var e = Math.pow(10, Math.floor(Math.log10(v))), m = v / e;
+    var c = m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10;
+    return c * e;
+  }
+  var $ = function (id) { return document.getElementById(id); };
+
+  // committed：最後につまみから手を離したときの損失
+  var state = { p: INIT.slice(), committed: loss(INIT), mode: false, p0: null, g0: null, eta: 0, etaMax: 1 };
+
+  // ---- つまみの行を作る ----
+  var rows = [], box = $("params");
+  P.forEach(function (q, k) {
+    var nm = document.createElement("label"); nm.className = "nm"; nm.htmlFor = "s-" + q.id; nm.innerHTML = q.html;
+    var inp = document.createElement("input"); inp.type = "range"; inp.id = "s-" + q.id;
+    inp.min = q.min; inp.max = q.max; inp.step = 0.1; inp.value = INIT[k];
+    var val = document.createElement("output"); val.className = "val"; val.htmlFor = inp.id;
+    var gr = document.createElement("span"); gr.className = "grad";
+    // 矢印は中央の縦線から，損失が減る向きに伸ばす．長さは傾きの絶対値に比例（7個の中の最大で最も長くなる）
+    gr.innerHTML = '<span class="num"></span><svg width="96" height="18" viewBox="0 0 96 18" aria-hidden="true">' +
+      '<line class="axis" x1="48" y1="2" x2="48" y2="16"></line><line class="shaft" x1="48" y1="9" x2="48" y2="9"></line>' +
+      '<polygon class="head" points="48,9 48,9 48,9"></polygon><title></title></svg>';
+    [nm, inp, val, gr].forEach(function (el) { box.appendChild(el); });
+    // 動かしている間：値・傾き・図を更新し，損失は前回との差だけ出す
+    inp.addEventListener("input", function () { state.p[k] = parseFloat(inp.value); render(); showDiff(); });
+    // 手を離したとき：損失の値を更新する
+    inp.addEventListener("change", commit);
+    rows.push({ nm: nm, inp: inp, val: val, gr: gr });
+  });
+
+  function current() {
+    if (!state.mode) return state.p;
+    return state.p0.map(function (v, k) { return v - state.eta * state.g0[k]; });
+  }
+
+  function showDiff() {
+    var d = loss(state.p) - state.committed;
+    $("diffv").textContent = fmtS(d, 3);
+    $("diff").className = "diff show " + (d < -5e-4 ? "down" : d > 5e-4 ? "up" : "");
+  }
+  function commit() {
+    state.committed = loss(state.p);
+    $("diff").className = "diff";
+    render();
+  }
+
+  function render() {
+    var p = current(), g = state.mode ? state.g0 : grad(p);
+    var gmax = Math.max.apply(null, g.map(Math.abs));
+    rows.forEach(function (r, k) {
+      var q = P[k], v = p[k];
+      r.inp.value = Math.min(q.max, Math.max(q.min, v));
+      r.inp.disabled = state.mode;
+      [r.nm, r.inp, r.val].forEach(function (el) { el.classList.toggle("locked", state.mode); });
+      r.val.textContent = fmt(v, 2);
+      r.val.classList.toggle("out", v < q.min || v > q.max);
+      r.val.title = (v < q.min || v > q.max) ? "つまみの範囲の外です" : "";
+      r.gr.querySelector(".num").textContent = fmtS(g[k], 3);
+      // 傾きが正なら左（減らす向き），負なら右（増やす向き）へ伸ばす
+      // 長さは最大 44px．とても小さい傾きでも，向きが分かるように矢じり（7px）だけは描く
+      var flat = Math.abs(g[k]) < 5e-4, dir = g[k] > 0 ? -1 : 1;
+      var len = flat ? 0 : Math.max(7, (gmax > 0 ? 44 * Math.abs(g[k]) / gmax : 0)), tip = 48 + dir * len;
+      var shaft = r.gr.querySelector(".shaft"), head = r.gr.querySelector(".head");
+      shaft.setAttribute("x2", flat ? 48 : tip - dir * 6);
+      head.setAttribute("points", flat ? "48,9 48,9 48,9" : tip + ",9 " + (tip - dir * 7) + ",4 " + (tip - dir * 7) + ",14");
+      r.gr.querySelector("title").textContent = Math.abs(g[k]) < 5e-4 ? "ほぼ平ら" : (g[k] > 0 ? "減らすと損失が減る" : "増やすと損失が減る");
+    });
+    if (state.mode) {
+      var L0 = loss(state.p0), L1 = loss(p), dl = L1 - L0;
+      $("lossLabel").innerHTML = "今いる点の損失";
+      $("loss0").textContent = L0.toFixed(3);
+      $("loss1").textContent = L1.toFixed(3);
+      $("delta").textContent = "（" + fmtS(dl, 3) + "）";
+      $("delta").className = "delta " + (dl < -1e-9 ? "down" : dl > 1e-9 ? "up" : "");
+      $("lossMoveBox").hidden = false;
+      $("lossNote").hidden = true;
+    } else {
+      $("lossLabel").innerHTML = '損失 <i class="m">L</i>';
+      $("loss0").textContent = state.committed.toFixed(3);
+      $("lossMoveBox").hidden = true;
+      $("lossNote").hidden = false;
+    }
+    $("etaVal").textContent = state.eta === 0 ? "0" : state.eta.toFixed(Math.max(0, 2 - Math.floor(Math.log10(state.etaMax))));
+    drawPhi(); drawFit();
+  }
+
+  // ---- −η倍モード ----
+  function enterMode() {
+    state.p0 = state.p.slice(); state.g0 = grad(state.p0);
+    var gn = Math.sqrt(state.g0.reduce(function (s, v) { return s + v * v; }, 0));
+    if (gn < 1e-9) { $("modeNote").textContent = "傾きがほぼ0なので，どの向きにも進めません．"; return; }
+    // η を対数で細かく試し，進んだ先の損失が最小になる η の約3倍を，つまみの右端にする
+    var L0 = loss(state.p0), best = Infinity, bestEta = 1;
+    for (var k = 0; k <= 320; k++) {
+      var e = Math.pow(10, -4 + 8 * k / 320);
+      var Lk = loss(state.p0.map(function (v, j) { return v - e * state.g0[j]; }));
+      if (Lk < best) { best = Lk; bestEta = e; }
+    }
+    state.etaMax = best < L0 ? niceCeil(3 * bestEta) : niceCeil(1 / gn);
+    state.mode = true; state.eta = 0;
+    $("diff").className = "diff";
+    var eta = $("eta"); eta.max = state.etaMax; eta.step = state.etaMax / 400; eta.value = 0; eta.disabled = false;
+    $("etaRow").classList.remove("off");
+    $("modeBtn").setAttribute("aria-pressed", "true");
+    $("mainActions").hidden = true;
+    $("modeActions").hidden = false;
+    $("modeNote").textContent = "7本のつまみは押したときの点に固定し，その点での傾きを使います．";
+    render();
+  }
+  function exitMode(keep) {
+    if (keep) state.p = current(); else if (state.p0) state.p = state.p0.slice();
+    state.mode = false; state.eta = 0;
+    state.committed = loss(state.p);
+    var eta = $("eta"); eta.value = 0; eta.disabled = true;
+    $("etaRow").classList.add("off");
+    $("modeBtn").setAttribute("aria-pressed", "false");
+    $("mainActions").hidden = false;
+    $("modeActions").hidden = true;
+    $("modeNote").textContent = "ボタンを押すと7本のつまみが動かせなくなり，代わりに η のつまみが動かせるようになります．";
+    render();
+  }
+  $("modeBtn").addEventListener("click", function () { if (state.mode) exitMode(false); else enterMode(); });
+  $("eta").addEventListener("input", function () { state.eta = parseFloat($("eta").value); render(); });
+  $("revert").addEventListener("click", function () { exitMode(false); });
+  $("commit").addEventListener("click", function () { exitMode(true); });
+  $("reset").addEventListener("click", function () {
+    if (state.mode) exitMode(false);
+    state.p = INIT.slice(); commit();
+  });
+  $("showgrad").addEventListener("change", function () { document.body.classList.toggle("nograd", !$("showgrad").checked); });
+
+  // ---- 図 ----
+  function setupCanvas(cv) {
+    if (!cv.dataset.h) cv.dataset.h = cv.getAttribute("height");
+    var dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = parseFloat(cv.dataset.h);
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.height = h + "px";
+    }
+    var ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx: ctx, w: w, h: h };
+  }
+  function niceTicks(lo, hi, n) {
+    var step = niceCeil((hi - lo) / n), res = [];
+    for (var v = Math.ceil(lo / step) * step; v <= hi + 1e-12; v += step) res.push(+v.toFixed(10));
+    return res;
+  }
+  // 目盛りと軸の名前を描く（yt は {v, label} の配列）
+  function axes(ctx, s, pad, xt, yt, fx, fy, xl, yl) {
+    var muted = css("--muted"), line = css("--line");
+    ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.fillStyle = muted; ctx.font = "12px " + css("--font-body");
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    yt.forEach(function (t) { var y = fy(t.v); ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(s.w - pad.r, y); ctx.stroke(); ctx.fillText(t.label, pad.l - 6, y); });
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    xt.forEach(function (v) { ctx.fillText(String(v), fx(v), s.h - pad.b + 6); });
+    ctx.fillStyle = css("--ink"); ctx.font = "italic 15px 'Times New Roman', serif"; ctx.textBaseline = "alphabetic";
+    ctx.fillText(xl, pad.l + (s.w - pad.l - pad.r) / 2, s.h - 1);
+    if (yl) { ctx.font = "12px " + css("--font-body"); ctx.fillStyle = muted; ctx.textAlign = "left"; ctx.fillText(yl, pad.l + 4, pad.t + 12); }
+  }
+  function drawPhi() {
+    var cv = $("phi"); if (!cv.clientWidth) return;
+    var s = setupCanvas(cv), ctx = s.ctx, pad = { l: 44, r: 14, t: 10, b: 30 };
+    ctx.clearRect(0, 0, s.w, s.h);
+    if (!state.mode) {
+      ctx.fillStyle = css("--muted"); ctx.font = "14px " + css("--font-body"); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("「傾きの −η 倍だけ進む」を押すと表示されます", s.w / 2, s.h / 2); return;
+    }
+    var N = 160, xs = [], ys = [], lo = Infinity, hi = -Infinity;
+    for (var k = 0; k <= N; k++) {
+      var e = state.etaMax * k / N, v = loss(state.p0.map(function (p, j) { return p - e * state.g0[j]; }));
+      xs.push(e); ys.push(v); lo = Math.min(lo, v); hi = Math.max(hi, v);
+    }
+    var span = Math.max(hi - lo, 0.02); lo -= span * 0.08; hi += span * 0.08;
+    var pw = s.w - pad.l - pad.r, ph = s.h - pad.t - pad.b;
+    function fx(e) { return pad.l + e / state.etaMax * pw; }
+    function fy(v) { return pad.t + (hi - v) / (hi - lo) * ph; }
+    axes(ctx, s, pad, niceTicks(0, state.etaMax, 4), niceTicks(lo, hi, 3).map(function (v) { return { v: v, label: v.toFixed(2) }; }), fx, fy, "η", "損失");
+    var L0 = loss(state.p0);
+    ctx.setLineDash([5, 4]); ctx.strokeStyle = css("--muted"); ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(pad.l, fy(L0)); ctx.lineTo(pad.l + pw, fy(L0)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = css("--accent"); ctx.lineWidth = 2.5; ctx.beginPath();
+    xs.forEach(function (e, k) { if (k === 0) ctx.moveTo(fx(e), fy(ys[k])); else ctx.lineTo(fx(e), fy(ys[k])); });
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(fx(state.eta), fy(loss(current())), 6, 0, 2 * Math.PI); ctx.fillStyle = css("--hot"); ctx.fill();
+  }
+  function drawFit() {
+    var cv = $("fit"); if (!cv.clientWidth) return;
+    var s = setupCanvas(cv), ctx = s.ctx, pad = { l: 44, r: 14, t: 10, b: 30 };
+    ctx.clearRect(0, 0, s.w, s.h);
+    var pw = s.w - pad.l - pad.r, ph = s.h - pad.t - pad.b;
+    function fx(x) { return pad.l + x * pw; }
+    function fy(y) { return pad.t + (1.05 - y) / 1.1 * ph; }
+    axes(ctx, s, pad, [0, 0.2, 0.4, 0.6, 0.8, 1], [0, 0.5, 1].map(function (v) { return { v: v, label: v.toFixed(1) }; }), fx, fy, "x", "");
+    var p = current();
+    ctx.strokeStyle = css("--accent"); ctx.lineWidth = 2.5; ctx.beginPath();
+    for (var k = 0; k <= 200; k++) { var x = k / 200, y = out(p, x); if (k === 0) ctx.moveTo(fx(x), fy(y)); else ctx.lineTo(fx(x), fy(y)); }
+    ctx.stroke();
+    for (var i = 0; i < 4; i++) {
+      var yv = out(p, X[i]);
+      ctx.setLineDash([4, 3]); ctx.strokeStyle = css("--hot"); ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(fx(X[i]), fy(T[i])); ctx.lineTo(fx(X[i]), fy(yv)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(fx(X[i]), fy(T[i]), 6, 0, 2 * Math.PI); ctx.fillStyle = css("--ink"); ctx.fill();
+    }
+  }
+
+  new ResizeObserver(function () { drawPhi(); drawFit(); }).observe(document.querySelector("main"));
+  if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+  new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+  render();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
+})();
+</script>
+</body>
+</html>
