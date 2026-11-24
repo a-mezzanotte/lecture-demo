@@ -1,0 +1,1154 @@
+\RequirePackage{plautopatch}
+\documentclass[aspectratio=43,table,dvipdfmx]{beamer}
+\usepackage{bxdpx-beamer}
+
+\usepackage{bm}
+\usepackage{url}
+% Fix for undefined \bmseries
+\providecommand{\bmseries}{\bfseries}
+\usefonttheme{serif}
+
+\mode<presentation>
+{
+  \usetheme{Madrid}
+}
+\setbeamertemplate{blocks}[rounded] % Blockの影を消す
+\usepackage[deluxe,uplatex]{otf} % 日本語多ウェイト化
+\renewcommand{\familydefault}{\sfdefault}  % 英文をサンセリフ体に
+\renewcommand{\kanjifamilydefault}{\gtdefault}  % 日本語をゴシック体に
+\usefonttheme{structurebold} % タイトル部を太字
+\setbeamerfont{alerted text}{series=\bmseries} % Alertを太字
+\uselanguage{japanese}
+\languagepath{japanese}
+\deftranslation[to=japanese]{Theorem}{定理}
+\deftranslation[to=japanese]{Lemma}{補題}
+\deftranslation[to=japanese]{Example}{例}
+\deftranslation[to=japanese]{Examples}{例}
+\deftranslation[to=japanese]{Definition}{定義}
+\deftranslation[to=japanese]{Definitions}{定義}
+\deftranslation[to=japanese]{Problem}{問題}
+\deftranslation[to=japanese]{Solution}{解}
+\deftranslation[to=japanese]{Fact}{事実}
+\deftranslation[to=japanese]{Proof}{証明}
+\def\proofname{証明}
+
+%自作コマンド
+\def\R{\mathbb{R}}
+
+%------------------------------------------------------------
+% 図と表のためのパッケージ（Workshopのスライドと同じもの）
+%------------------------------------------------------------
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{appendixnumberbeamer} % 付録のページを総ページ数に数えない
+\graphicspath{{figs/}} % MNISTの画像（mnist_3.pdf）を置く
+\usepackage{qrcode}
+% デモのURL（GitHub Pages：リポジトリ a-mezzanotte/lecture-demo の main ブランチ直下．URLが変わったらここだけ差し替える）
+\newcommand{\demoAurl}{https://a-mezzanotte.github.io/lecture-demo/demo2.html} % 2変数のデモ
+\newcommand{\demoBurl}{https://a-mezzanotte.github.io/lecture-demo/demo7.html} % 7変数のデモ
+\newcommand{\demourl}[1]{\expandafter\url\expandafter{#1}}
+
+\tikzset{
+  ax/.style={-{Stealth[length=1.6mm]}, thin},
+  pt/.style={circle, fill, inner sep=1.1pt},
+  vec/.style={-{Stealth[length=2mm]}, thick},
+  neuron/.style={circle, draw, thick, minimum size=5mm, inner sep=0pt},
+}
+
+%------------------------------------------------------------
+% この講義用に追加したもの
+%------------------------------------------------------------
+% 薄い色の補足（数IIIの用語の補足など）
+\newcommand{\usui}[1]{{\color{black!50}#1}}
+% 2変数の例の損失関数 L(w,b)
+% データ (x,t) = (0.2,0), (0.4,1), (0.6,0), (0.8,1)，モデル y = sigma(wx+b)
+\tikzset{declare function={
+  sig(\z)=1/(1+exp(-(\z)));
+  lossw(\w,\b)=(sig(0.2*\w+\b))^2+(sig(0.4*\w+\b)-1)^2+(sig(0.6*\w+\b))^2+(sig(0.8*\w+\b)-1)^2;
+}}
+% 損失の地形を上から見た図の共通設定
+\pgfplotsset{
+  lossmap/.style={
+    view={0}{90},
+    xmin=-15, xmax=20, ymin=-10, ymax=6,
+    xlabel={$w$}, ylabel={$b$},
+    colormap/viridis,
+    tick label style={font=\tiny},
+    label style={font=\scriptsize},
+    axis on top,
+  },
+}
+% 上から見た図の本体（何度も使うのでマクロにする）
+\newcommand{\lossheatmap}{%
+  \addplot3[surf, shader=flat corner, domain=-15:20, y domain=-10:6, samples=36] {lossw(x,y)};%
+}
+
+%------------------------------------------------------------
+%This block of code defines the information to appear in the
+%Title page
+\title[NNの最適化入門]
+{ニューラルネットワークの最適化入門}
+
+\subtitle{高校数学から勾配降下法まで}
+
+\author{加賀美 秋景}
+
+% \institute{}
+
+% TODO: 講義の日付に差し替える
+\date[\today]{\today\\[2em]
+{\scriptsize スライドの作成にClaudeを利用した．}}
+
+%End of title page configuration block
+%------------------------------------------------------------
+
+\AtBeginSection[]
+{
+  \begin{frame}
+    \frametitle{目次}
+    \tableofcontents[currentsection]
+  \end{frame}
+}
+
+\begin{document}
+
+\frame{\titlepage}
+
+%=========================================================
+\begin{frame}{この講義のゴール}
+\begin{block}{ゴール}
+    \begin{enumerate}
+        \item ニューラルネットワーク（NN）の「学習」が，{\color{red} 最適化問題を解くこと}だと分かる．
+        \item NNの学習に使われる{\color{red} 勾配降下法}と{\color{red} 確率的勾配降下法}のアイデアを，高校数学の言葉で説明できる．
+    \end{enumerate}
+\end{block}
+\vspace{0.5em}
+講義の流れ
+\begin{enumerate}
+    \item 最適化とは（高校数学の問題から）
+    \item NNにおける最適化①　定式化
+    \item NNにおける最適化②　``非''効率な方法
+    \item NNにおける最適化③　効率的なアルゴリズム
+\end{enumerate}
+
+\end{frame}
+
+\begin{frame}
+\frametitle{目次}
+\tableofcontents
+\end{frame}
+
+%=========================================================
+% 第1部（目安10分）
+%=========================================================
+\section{最適化とは}
+
+\begin{frame}{高校数学の問題を3つ}
+\begin{block}{問1}
+    $f(x)=x^2-6x+10$の最小値を求めよ．
+\end{block}
+\begin{block}{問2}
+    $x\geq0,\ y\geq0,\ x+y\leq3,\ x+2y\leq4$で表される領域内で，関数$f(x,y)=4x+5y$を最大にする点とその最大値を求めよ．
+\end{block}
+\begin{block}{問3}
+    $f(x)=3x^4-4x^3-12x^2$の最小値を求めよ．
+\end{block}
+\vspace{0.5em}
+どれも「ある条件のもとで，ある関数の値をいちばん小さく（大きく）する」問題．
+\end{frame}
+
+\begin{frame}{問1の解答}
+\begin{columns}[c]
+\begin{column}{0.5\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=5.6cm, height=5cm,
+    axis lines=middle,
+    xlabel={$x$}, ylabel={$y$},
+    xmin=-0.5, xmax=6.5, ymin=-0.5, ymax=10.5,
+    xtick={3}, ytick={1},
+    tick label style={font=\scriptsize},
+    ]
+  \addplot[blue, very thick, domain=0:6, samples=60] {x^2-6*x+10};
+  \addplot[red, thick, domain=1.8:4.2] {1};
+  \node[pt, red] at (axis cs:3,1) {};
+  \node[red, font=\scriptsize, anchor=south] at (axis cs:3,1.4) {傾き$0$};
+\end{axis}
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.48\textwidth}
+$f'(x)=2x-6$より，\\
+$f'(x)=0 \iff x=3$である．\\[0.5em]
+よって最小値は
+\[ f(3)={\color{red} 1} \]
+\vspace{0.5em}
+\begin{itemize}
+    \item （平方完成でやっても良いが）この場合は接線の傾きが$0$になる点がそのまま解になる．
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{問2の解答}
+\begin{columns}[c]
+\begin{column}{0.5\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.88]
+  \fill[blue!12] (0,0) -- (3,0) -- (2,1) -- (0,2) -- cycle;
+  \draw[ax] (-0.2,0) -- (4.4,0) node[below] {$x$};
+  \draw[ax] (0,-0.2) -- (0,3.4) node[above] {$y$};
+  \draw[gray] (0,3) -- (3.2,-0.2);
+  \draw[gray] (0,2) -- (4.2,-0.1);
+  \draw[red, dashed, thick] (0,2.6) -- (3.25,0);
+  \node[font=\tiny, anchor=east, gray] at (0,3) {$x+y=3$};
+  \node[font=\tiny, anchor=east, red] at (0,2.6) {$4x+5y=13$};
+  \node[font=\tiny, anchor=east, gray] at (0,2) {$x+2y=4$};
+  \node[pt, red] at (2,1) {};
+  \node[font=\tiny, red, above right] at (2,1) {$(2,1)$};
+  \node[font=\tiny, below] at (3,0) {$3$};
+  \node[font=\tiny, below] at (4,0) {$4$};
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.48\textwidth}
+$4x+5y=k$という直線が領域と共有点をもつ範囲で$k$を大きくしていくと，図から$(2,1)$を通るときに切片$k/5$が最大値を取ることがわかる．\\[0.5em]
+よって$(x,y)=(2,1)$のとき，最大値$(k=){\color{red} 13}$．\\[0.3em]
+{\scriptsize 頂点$(0,0),(3,0),(2,1),(0,2)$での値は$0,\,12,\,13,\,10$．}
+\vspace{0.3em}
+\begin{itemize}
+    \item 答えは領域の{\color{red} 角（頂点）}に出る．
+    \item （目的の関数が1次式なので，微分して$0$になる点はない．）
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{問3の解答}
+\begin{columns}[c]
+\begin{column}{0.5\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=5.8cm, height=5.4cm,
+    axis lines=middle,
+    xlabel={$x$}, ylabel={$y$},
+    xmin=-2.2, xmax=3.2, ymin=-36, ymax=36,
+    xtick={-1,2}, ytick={-32},
+    tick label style={font=\scriptsize},
+    ]
+  \addplot[blue, very thick, domain=-1.9:2.95, samples=120] {3*x^4-4*x^3-12*x^2};
+  \node[pt, orange] at (axis cs:-1,-5) {};
+  \node[pt, red] at (axis cs:2,-32) {};
+  \node[pt, gray] at (axis cs:0,0) {};
+  \node[orange, font=\tiny, anchor=north] at (axis cs:-1,-7) {極小};
+  \node[red, font=\tiny, anchor=west] at (axis cs:2.15,-30) {最小};
+\end{axis}
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.48\textwidth}
+\[ f'(x)=12x(x+1)(x-2) \]
+{\small
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{c|ccccccc}
+    $x$ & $\cdots$ & $-1$ & $\cdots$ & $0$ & $\cdots$ & $2$ & $\cdots$ \\
+    \hline
+    $f'(x)$ & $-$ & $0$ & $+$ & $0$ & $-$ & $0$ & $+$ \\
+    $f(x)$ & $\searrow$ & $-5$ & $\nearrow$ & $0$ & $\searrow$ & $-32$ & $\nearrow$
+\end{tabular}
+}
+\vspace{0.5em}
+
+よって最小値は$f(2)={\color{red} -32}$．
+\begin{itemize}
+    \item 微分して$0$になる点は3つある．
+    \item 極小値$-5$は{\color{red} 最小値ではない}．候補を全部比べる必要がある．
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{3つの問題を同じ形で書く}
+\begin{align*}
+    \text{問1}\quad & \text{Minimize}\quad x^2-6x+10\\[0.3em]
+    \text{問2}\quad & \text{Minimize}\quad -4x-5y\\
+    & \text{s.t.}\qquad\ \ x\geq0,\ y\geq0,\ x+y\leq3,\ x+2y\leq4\\[0.3em]
+    \text{問3}\quad & \text{Minimize}\quad 3x^4-4x^3-12x^2
+\end{align*}
+\begin{itemize}
+    \item {\color{red} 決定変数}：こちらでコントロールできる変数（$x$や$y$）
+    \item {\color{red} 目的関数}：小さくしたい関数
+    \item {\color{red} 制約}：決定変数が満たすべき条件．s.t.\ は subject to（〜という条件のもとで）の略．
+    \item 問2は最大化だが，$4x+5y$を最大にすることと$-4x-5y$を最小にすることは同じ．以下，最小化だけを考える．
+\end{itemize}
+\end{frame}
+
+\begin{frame}{凸な関数と非凸な関数}
+\begin{columns}[T]
+\begin{column}{0.49\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=5.2cm, height=4.2cm,
+    axis lines=none,
+    xmin=-0.3, xmax=6.3, ymin=-0.5, ymax=10.5,
+    title={\small 凸（問1）}, title style={yshift=-1ex},
+    ]
+  \addplot[blue, very thick, domain=0:6, samples=60] {x^2-6*x+10};
+  \addplot[red, thick, mark=*, mark size=1.2pt] coordinates {(0.8,5.84) (4.6,3.56)};
+\end{axis}
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.49\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=5.2cm, height=4.2cm,
+    axis lines=none,
+    xmin=-1.9, xmax=3.0, ymin=-36, ymax=36,
+    title={\small 非凸（問3）}, title style={yshift=-1ex},
+    ]
+  \addplot[blue, very thick, domain=-1.8:2.9, samples=120] {3*x^4-4*x^3-12*x^2};
+  \addplot[red, thick, mark=*, mark size=1.2pt] coordinates {(-1,-5) (2,-32)};
+\end{axis}
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\begin{itemize}
+    \item 左のようにグラフが{\color{red} 下に凸}\footnote{グラフ上のどの2点を結んでも，その線分がグラフより下に来ない形のこと．}な関数を{\color{red} 凸関数}という．
+    \item 右の関数は凸ではない．
+    \item 凸関数なら，微分して$0$になる点がそのまま最小の点になる．非凸の場合は候補を全部比べる必要がある．
+\end{itemize}
+\end{frame}
+
+\begin{frame}{3つの問題の分類}
+\begin{center}
+\renewcommand{\arraystretch}{1.6}
+\begin{tabular}{c|c|c}
+     & 制約なし & 制約あり \\
+    \hline
+    凸 & \begin{tabular}{c}問1\\{\small 無制約凸最適化}\end{tabular} & \begin{tabular}{c}問2\\{\small 制約付き凸最適化}\end{tabular} \\
+    \hline
+    非凸 & \begin{tabular}{c}問3\\{\small 無制約非凸最適化}\end{tabular} & \cellcolor{black!8}\begin{tabular}{c}\usui{制約付き非凸最適化}\\\usui{\small 今日は扱わない}\end{tabular}
+\end{tabular}
+\end{center}
+\vspace{0.5em}
+問題の種類によって，解の性質や解き方が大きく変わる．\footnote{余談：問2は特に「線形計画問題」という特別なクラスに分類されるものであり，一般の制約付き凸最適化問題よりもずっと扱いやすい．}
+\end{frame}
+
+\begin{frame}{決定変数が増えると}
+高校数学の問題は決定変数が1〜2個だったが，決定変数が増えると次のことが起こる．
+\begin{itemize}
+    \item {\color{red} 図が描けない}．決定変数が3個を超えると，グラフや領域を描いて考えるという手法が通用しない．
+    \item {\color{red} 「微分して$0$」の式が解けない}．決定変数の数だけ式がある連立方程式になり，手では解けない．
+    \item {\color{red} 候補が多すぎる}．非凸だと微分して$0$になる点がたくさんあり，比べきれない．
+\end{itemize}
+\vspace{0.5em}
+\begin{block}{最適化という分野}
+    問題の構造や性質と，それに応じた解法（{\color{red} アルゴリズム}）を研究する分野．
+\end{block}
+\vspace{0.5em}
+今日扱うNNの学習は，{\color{red} 決定変数が13,002個}の問題になる．
+\end{frame}
+
+%=========================================================
+% 第2部（目安13分）
+%=========================================================
+\section{NNにおける最適化①　定式化}
+
+\begin{frame}{復習：ニューロンと活性化関数}
+\begin{columns}[c]
+\begin{column}{0.52\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.9]
+  \node (x1) at (0,1.2) {$x_1$};
+  \node (x2) at (0,0) {$x_2$};
+  \node (x3) at (0,-1.2) {$x_3$};
+  \node[neuron, minimum size=9mm] (n) at (2.4,0) {$\sigma$};
+  \node (y) at (4.0,0) {$y$};
+  \draw[vec] (x1) -- node[above, font=\scriptsize] {$w_1$} (n);
+  \draw[vec] (x2) -- node[above, font=\scriptsize] {$w_2$} (n);
+  \draw[vec] (x3) -- node[below, font=\scriptsize] {$w_3$} (n);
+  \draw[vec] (n) -- (y);
+  \node[font=\scriptsize] at (2.4,-0.8) {$+b$};
+\end{tikzpicture}
+\[ y=\sigma(w_1x_1+w_2x_2+w_3x_3+b) \]
+\end{column}
+\begin{column}{0.46\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=5cm, height=3.6cm,
+    axis lines=middle,
+    xlabel={$z$}, ylabel={$\sigma(z)$},
+    xmin=-6.5, xmax=6.5, ymin=-0.1, ymax=1.2,
+    ytick={0,0.5,1}, xtick={-5,0,5},
+    tick label style={font=\tiny},
+    label style={font=\scriptsize},
+    ]
+  \addplot[blue, very thick, domain=-6:6, samples=80] {1/(1+exp(-x))};
+  \addplot[gray, dashed, domain=-6:6] {1};
+\end{axis}
+\end{tikzpicture}
+\[ \sigma(z)=\frac{1}{1+e^{-z}} \]
+\end{column}
+\end{columns}
+\begin{itemize}
+    \item $w_1,w_2,w_3$を{\color{red} 重み}，$b$を{\color{red} バイアス}という．
+    \item $\sigma$は{\color{red} 活性化関数}．今日はシグモイド関数を使う．S字の関数で，値は$0$と$1$の間（$e$はネイピア数\footnote{$e=2.718\cdots$．$e^{-z}$は$\frac{1}{2.718\cdots}$の$z$乗と思えばよい．}）．
+\end{itemize}
+\end{frame}
+
+\begin{frame}{例：手書き数字の認識（MNIST）}
+中間層が2つ（16個ずつ）のNNを考える\footnote{3Blue1Brownという，数学や数理科学をとても分かりやすく解説しているYouTubeチャンネルがあり，今日のスライドの設定はそれに合わせている．}．
+\begin{center}
+\begin{tikzpicture}[scale=0.8, every node/.style={font=\scriptsize}]
+  % 入力の画像
+  \node (img) at (-2.6,0) {\includegraphics[width=2.4cm]{mnist_3.pdf}};
+  \node[align=center] at (-2.6,-1.95) {$28\times28=784$画素\\正解は「3」};
+  % 入力層
+  \foreach \i in {1,2,3} \node[neuron, minimum size=3.5mm] (a\i) at (0,1.6-0.55*\i) {};
+  \node at (0,-0.75) {$\vdots$};
+  \node[neuron, minimum size=3.5mm] (a4) at (0,-1.5) {};
+  % 中間層1
+  \foreach \i in {1,2} \node[neuron, minimum size=3.5mm] (b\i) at (1.3,1.0-0.55*\i) {};
+  \node at (1.3,-0.5) {$\vdots$};
+  \node[neuron, minimum size=3.5mm] (b3) at (1.3,-1.1) {};
+  % 中間層2
+  \foreach \i in {1,2} \node[neuron, minimum size=3.5mm] (c\i) at (2.6,1.0-0.55*\i) {};
+  \node at (2.6,-0.5) {$\vdots$};
+  \node[neuron, minimum size=3.5mm] (c3) at (2.6,-1.1) {};
+  % 出力層
+  \foreach \i in {1,2} \node[neuron, minimum size=3.5mm] (d\i) at (3.9,0.9-0.55*\i) {};
+  \node at (3.9,-0.55) {$\vdots$};
+  \node[neuron, minimum size=3.5mm] (d3) at (3.9,-1.0) {};
+  \foreach \i in {1,2,3,4} \foreach \j in {1,2,3} \draw[gray!60] (a\i) -- (b\j);
+  \foreach \i in {1,2,3} \foreach \j in {1,2,3} \draw[gray!60] (b\i) -- (c\j);
+  \foreach \i in {1,2,3} \foreach \j in {1,2,3} \draw[gray!60] (c\i) -- (d\j);
+  \draw[vec] (img.east) -- (-0.4,0);
+  \node at (0,-2.1) {784個};
+  \node at (1.3,-2.1) {16個};
+  \node at (2.6,-2.1) {16個};
+  \node at (3.9,-2.1) {10個};
+  \node[align=center] at (0,2.0) {入力\\{\tiny 各画素の濃さ（$0$〜$1$）}};
+  % 出力の数値の例
+  \draw[vec] (4.3,-0.05) -- (5.0,-0.05);
+  \node[anchor=west, font=\scriptsize] (out) at (5.1,-0.3) {%
+    \renewcommand{\arraystretch}{0.85}\setlength{\tabcolsep}{3pt}%
+    \begin{tabular}{c|c}
+      数字 & 出力 \\
+      \hline
+      0 & 0.02 \\
+      1 & 0.01 \\
+      2 & 0.05 \\
+      {\color{red}3} & {\color{red}0.85} \\
+      4 & 0.01 \\
+      5 & 0.04 \\
+      6 & 0.02 \\
+      7 & 0.03 \\
+      {\color{orange}8} & {\color{orange}0.30} \\
+      9 & 0.02
+    \end{tabular}};
+  \node[align=center] at (6.0,2.45) {出力$\ y\in[0,1]^{10}$\\{\tiny 各数字らしさ（例）}};
+\end{tikzpicture}
+\end{center}
+このような画像と正解の組（{\color{red} 教師データ}）が事前に6万組与えられているものとし，それらをNNに``学習''させたい．\\[0.3em]
+{\tiny 画像の出典：\url{https://python-course.eu/machine-learning/training-and-testing-with-mnist.php}}
+\end{frame}
+
+\begin{frame}{何が決定変数か}
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{c|c|c}
+     & 高校の問題（問1） & NNの学習 \\
+    \hline
+    決定変数 & $x$ & {\color{red} 重み$w$とバイアス$b$} \\
+    与えられたもの & （係数） & {\color{red} 入力$x$}と正解$t$ \\
+    目的関数 & $f(x)$ & 損失$L(w,b)$ \\
+\end{tabular}
+\end{center}
+\vspace{0.5em}
+\begin{itemize}
+    \item 高校の問題では$x$が決定変数だったが，NNの学習ではデータを$x$で表すことが多い．これは文字の使い方の慣習にすぎず，数学的な意味があるわけではない．{\color{red} こちらでコントロールできるのは$w$と$b$}．
+    \item {\color{red} 損失}：NNの出力と正解のずれを表す量．小さいほど正解に近い．
+    \item NNの{\color{red} 学習}とは，損失を（なるべく）小さくする$w$と$b$を探すこと，すなわち最適化問題を（近似的に）解くこと．
+\end{itemize}
+\end{frame}
+
+\begin{frame}{損失関数：二乗誤差}
+画像1枚についての損失は，出力と正解の差の2乗の和\footnote{損失の決め方は二乗誤差に限らず，他の設定も考えられる．例えば分類の問題では，クロスエントロピーと呼ばれる損失もよく使われる．}とする．
+\begin{columns}[c]
+\begin{column}{0.36\textwidth}
+\centering
+\includegraphics[width=2.6cm]{mnist_3.pdf}
+
+{\scriptsize 正解は「3」}
+\end{column}
+\begin{column}{0.6\textwidth}
+\centering
+\renewcommand{\arraystretch}{1.15}
+\small
+\begin{tabular}{c|cc}
+    数字 & 出力$y$ & 正解$t$ \\
+    \hline
+    「0」 & 0.02 & 0 \\
+    「1」 & 0.01 & 0 \\
+    「2」 & 0.05 & 0 \\
+    「3」 & 0.85 & 1 \\
+    $\vdots$ & $\vdots$ & $\vdots$ \\
+    「8」 & 0.30 & 0 \\
+    「9」 & 0.02 & 0 \\
+\end{tabular}
+\end{column}
+\end{columns}
+\[ (0.02-0)^2+(0.01-0)^2+\cdots+(0.85-1)^2+\cdots+(0.30-0)^2+(0.02-0)^2 \]
+これを6万個の教師データすべてについて足したものを，損失$L$とする．
+\end{frame}
+
+\begin{frame}{MNISTのNNを数式で書く（1）：各層の出力}
+\usui{\small （ここから2ページは数式の方がわかりやすいという人用．）}
+\begin{center}
+\begin{tikzpicture}[scale=0.85, every node/.style={font=\scriptsize}]
+  \foreach \x/\nm/\top/\lab/\rng in {0/A/入力/$x_i$/$1\le i\le784$, 2.6/B/中間層1/$a^{(1)}_j$/$1\le j\le16$, 5.2/C/中間層2/$a^{(2)}_k$/$1\le k\le16$, 7.8/D/出力層/$y_l$/$0\le l\le9$} {
+    \node[neuron, minimum size=3mm] (\nm1) at (\x,0.5) {};
+    \node[neuron, minimum size=3mm, fill=red!20] (\nm2) at (\x,0) {};
+    \node at (\x,-0.4) {$\vdots$};
+    \node[neuron, minimum size=3mm] (\nm3) at (\x,-0.8) {};
+    \node at (\x,0.95) {\top};
+    \node[red] at (\x,-1.25) {\lab\ {\color{gray}\tiny(\rng)}};
+  }
+  \foreach \p/\q in {A/B, B/C, C/D} \foreach \i in {1,2,3} \foreach \j in {1,2,3} \draw[gray!40] (\p\i) -- (\q\j);
+  \draw[red, thick] (A2) -- node[above, font=\tiny] {$w^{(1)}_{ji}$} (B2);
+  \draw[red, thick] (B2) -- node[above, font=\tiny] {$w^{(2)}_{kj}$} (C2);
+  \draw[red, thick] (C2) -- node[above, font=\tiny] {$w^{(3)}_{lk}$} (D2);
+\end{tikzpicture}
+\end{center}
+\vspace{-0.5em}
+\small
+\setlength{\abovedisplayskip}{3pt}\setlength{\belowdisplayskip}{3pt}\setlength{\jot}{1pt}
+各層の出力に次のように記号を割り当てる．
+\begin{align*}
+    a^{(1)}_j &\mathrel{:=} \sigma\Bigl(\sum_{i=1}^{784} w^{(1)}_{ji}\, x_i + b^{(1)}_j\Bigr) && (1\le j\le16)\\
+    a^{(2)}_k &\mathrel{:=} \sigma\Bigl(\sum_{j=1}^{16} w^{(2)}_{kj}\, a^{(1)}_j + b^{(2)}_k\Bigr) && (1\le k\le16)\\
+    y_l &\mathrel{:=} \sigma\Bigl(\sum_{k=1}^{16} w^{(3)}_{lk}\, a^{(2)}_k + b^{(3)}_l\Bigr) && (0\le l\le9)
+\end{align*}
+{\footnotesize $w^{(1)}_{ji}$は入力の$i$番目から中間層1の$j$番目への重み，$b^{(1)}_j$は中間層1の$j$番目のバイアス（2層目以降も同様）．$y_l$は数字「$l$」らしさ．}
+\end{frame}
+
+\begin{frame}{MNISTのNNを数式で書く（2）：最適化問題}
+\small
+\setlength{\abovedisplayskip}{3pt}\setlength{\belowdisplayskip}{3pt}\setlength{\jot}{1pt}
+{\footnotesize 以下のように層ごとの重みを行列で，バイアスをベクトルで書くことにする．}
+\begin{align*}
+    W^{(1)} &\mathrel{:=} \bigl(w^{(1)}_{ji}\bigr)\in\R^{16\times784}, & b^{(1)} &\mathrel{:=} \bigl(b^{(1)}_j\bigr)\in\R^{16}\\
+    W^{(2)} &\mathrel{:=} \bigl(w^{(2)}_{kj}\bigr)\in\R^{16\times16}, & b^{(2)} &\mathrel{:=} \bigl(b^{(2)}_k\bigr)\in\R^{16}\\
+    W^{(3)} &\mathrel{:=} \bigl(w^{(3)}_{lk}\bigr)\in\R^{10\times16}, & b^{(3)} &\mathrel{:=} \bigl(b^{(3)}_l\bigr)\in\R^{10}
+\end{align*}
+{\footnotesize さらに，$n$個目の教師データの画像を$x^{(n)}=(x^{(n)}_1,\dots,x^{(n)}_{784})$，正解を$t^{(n)}=(t^{(n)}_0,\dots,t^{(n)}_9)$（正解の数字の成分だけ$1$，ほかは$0$）とし，入力が$x^{(n)}$のときの$y_l$を$y_l(x^{(n)})$と書く．このとき，MNISTの学習は次のように定式化される：}
+\begin{block}{MNISTの学習（$N=60000$）}
+    \vspace{-0.5em}
+    \[ \underset{W^{(1)},W^{(2)},W^{(3)},\,b^{(1)},b^{(2)},b^{(3)}}{\text{Minimize}}\quad L\mathrel{:=}\sum_{n=1}^{N}\sum_{l=0}^{9}\bigl(y_l(x^{(n)})-t^{(n)}_l\bigr)^2 \]
+\end{block}
+決定変数の数は
+\[ \underbrace{16\times784+16}_{\text{入力→中間層1}}+\underbrace{16\times16+16}_{\text{中間層1→中間層2}}+\underbrace{10\times16+10}_{\text{中間層2→出力層}}={\color{red}13{,}002} \]
+\end{frame}
+
+\begin{frame}{小さな例：決定変数が2個の場合}
+MNISTの損失は決定変数が多すぎてグラフを描けないので，まずは
+\[ \sum\bigl(\sigma(wx+b)-t\bigr)^2 \]
+という同じ形をした関数であって決定変数が$w,b$の2個だけのものを考え，そのグラフを見てみる．
+\begin{columns}[c]
+\begin{column}{0.4\textwidth}
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{c|cccc}
+    $x$ & 0.2 & 0.4 & 0.6 & 0.8 \\
+    \hline
+    $t$ & 0 & 1 & 0 & 1
+\end{tabular}
+\end{center}
+\end{column}
+\begin{column}{0.58\textwidth}
+\small
+入力1個，ニューロン1個のNN$\ y=\sigma(wx+b)$の損失にあたる．
+\end{column}
+\end{columns}
+\vspace{0.3em}
+\begin{block}{2変数の例}
+    \vspace{-0.8em}
+    \begin{align*}
+        \text{Minimize}\quad L(w,b)=\ &\bigl(\sigma(0.2w+b)-0\bigr)^2+\bigl(\sigma(0.4w+b)-1\bigr)^2\\
+        &+\bigl(\sigma(0.6w+b)-0\bigr)^2+\bigl(\sigma(0.8w+b)-1\bigr)^2
+    \end{align*}
+\end{block}
+\end{frame}
+
+\begin{frame}{2変数の例の損失の地形}
+\begin{columns}[T]
+\begin{column}{0.52\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=6cm, height=5.6cm,
+    view={30}{45},
+    xlabel={$w$}, ylabel={$b$}, zlabel={$L$},
+    xmin=-15, xmax=20, ymin=-10, ymax=6, zmin=0.5, zmax=2.5,
+    xtick={-10,0,10},
+    colormap/viridis,
+    tick label style={font=\tiny},
+    label style={font=\scriptsize},
+    ]
+  \addplot3[surf, shader=flat corner, domain=-15:20, y domain=-10:6, samples=31] {lossw(x,y)};
+\end{axis}
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.48\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[lossmap, width=4.8cm, height=5.4cm, colorbar, colorbar style={width=2mm, ytick={1,1.5,2}, yticklabel style={font=\tiny}}]
+  \lossheatmap
+  \addplot3[only marks, mark=*, red, mark size=1.5pt] coordinates {(3.62,-1.81,2.6)};
+\end{axis}
+\end{tikzpicture}
+
+{\scriptsize 上から見た図（赤い点が最小の点）}
+\end{column}
+\end{columns}
+\begin{itemize}
+    \item 最小の点は$(w,b)\approx(3.62,-1.81)$で，$L\approx0.82$．
+    \item お椀型ではない．平らな場所や細い谷があり，{\color{red} 非凸}．
+\end{itemize}
+\end{frame}
+
+\begin{frame}{NNの学習を表に書き込む}
+\begin{center}
+\renewcommand{\arraystretch}{1.6}
+\begin{tabular}{c|c|c}
+     & 制約なし & 制約あり \\
+    \hline
+    凸 & \begin{tabular}{c}問1\\{\small 無制約凸最適化}\end{tabular} & \begin{tabular}{c}問2\\{\small 制約付き凸最適化}\end{tabular} \\
+    \hline
+    非凸 & \cellcolor{red!10}\begin{tabular}{c}問3，{\color{red} NNの学習}\\{\small 無制約非凸最適化}\end{tabular} & \cellcolor{black!8}\begin{tabular}{c}\usui{制約付き非凸最適化}\\\usui{\small 今日は扱わない}\end{tabular}
+\end{tabular}
+\end{center}
+\vspace{0.5em}
+\begin{itemize}
+    \item NNの学習は問3と同じ「制約なし・非凸」の問題．
+    \item ただし決定変数が13,002個もある．
+\end{itemize}
+\begin{center}
+    $\to${\color{red} ではどうやって解くか？}
+\end{center}
+\end{frame}
+
+%=========================================================
+% 第3部（目安17分）
+%=========================================================
+\section{NNにおける最適化②　``非''効率な方法}
+
+\begin{frame}{方法1：つまみを動かして探す}
+まずは2変数の例で，$w$と$b$を手で動かして損失を小さくしてみる．
+\begin{columns}[T]
+\begin{column}{0.6\textwidth}
+つまみは$w$と$b$の2本．動かすと，損失のグラフを上から見たときの現在の点$(w,b)$と，データに合わせた曲線$y=\sigma(wx+b)$のグラフが変わる．
+\end{column}
+\begin{column}{0.38\textwidth}
+\centering
+\qrcode[height=2.6cm]{\demoAurl}\\[0.3em]
+{\tiny\demourl{\demoAurl}}
+\end{column}
+\end{columns}
+\vspace{0.5em}
+\begin{block}{やってみよう}
+    1分間で，損失をどこまで小さくできるか．
+\end{block}
+\end{frame}
+
+\begin{frame}{もう少し大きい例：決定変数が7個の場合}
+\begin{columns}[T]
+\begin{column}{0.4\textwidth}
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{c|cccc}
+    $x$ & 0.2 & 0.4 & 0.6 & 0.8 \\
+    \hline
+    $t$ & 0 & 1 & 1 & 0
+\end{tabular}
+
+\vspace{0.3em}
+{\scriptsize 両端が0，真ん中が1のデータ}
+\end{center}
+\end{column}
+\begin{column}{0.58\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.85, every node/.style={font=\scriptsize}]
+  \node (x) at (0,0) {$x$};
+  \node[neuron] (h1) at (1.8,0.7) {$\sigma$};
+  \node[neuron] (h2) at (1.8,-0.7) {$\sigma$};
+  \node[neuron] (o) at (3.6,0) {$\sigma$};
+  \node (y) at (4.8,0) {$y$};
+  \draw[vec] (x) -- node[above] {$w_1$} (h1);
+  \draw[vec] (x) -- node[below] {$w_2$} (h2);
+  \draw[vec] (h1) -- node[above] {$v_1$} (o);
+  \draw[vec] (h2) -- node[below] {$v_2$} (o);
+  \draw[vec] (o) -- (y);
+  \node at (1.8,1.25) {$+b_1$};
+  \node at (1.8,-1.25) {$+b_2$};
+  \node at (3.6,0.55) {$+c$};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\[ y=\sigma\bigl(v_1\,\sigma(w_1x+b_1)+v_2\,\sigma(w_2x+b_2)+c\bigr) \]
+\begin{itemize}
+    \item 2変数の例では，$w$と$b$をどのように設定しても$\sigma(wx+b)$は$x$について単調なので，このような非単調なデータをうまく表現することはできない．
+    \item 中間層にニューロンを2個置くと表現力が向上し，簡単な非単調関数も表せるようになる．決定変数は$w_1,b_1,w_2,b_2,v_1,v_2,c$の{\color{red} 7個}．
+\end{itemize}
+\end{frame}
+
+\begin{frame}{デモ：7本のつまみと傾きの表示}
+\begin{columns}[T]
+\begin{column}{0.6\textwidth}
+\begin{itemize}
+    \item 今回は地形の代わりに各点での「傾き」\footnote{正式には偏微分という．第4部で説明する．}をヒントにつまみを調整する．
+    \item 「傾きを表示」をオンにすると，各つまみの横に傾きの値と矢印が出る．矢印は損失が減る向き（傾きが正なら左，負なら右）を指し，長さは傾きの大きさに比例する．
+\end{itemize}
+\end{column}
+\begin{column}{0.38\textwidth}
+\centering
+\qrcode[height=2.6cm]{\demoBurl}\\[0.3em]
+{\tiny\demourl{\demoBurl}}
+\end{column}
+\end{columns}
+
+\end{frame}
+
+\begin{frame}{やってみて分かること}
+\begin{itemize}
+    \item 多くの人は{\color{red} より損失が減る向きに少しずつ}つまみを動かしたはず．
+    \begin{itemize}
+        \item 実は，目的関数値がより小さくなる(と考えられる)方に更新するのを繰り返していくというアイデアは，第4部で説明するアルゴリズムと本質的に同じ．
+    \end{itemize}
+    \vspace{0.5em}
+    \item つまみが2本なら手で何とかなるが，7本時点ですでに厳しく．{\color{red} 13,002本}あるMNISTでは到底現実的ではない．
+\end{itemize}
+
+$\to$ コンピュータを使おう．\\
+$\to$ ところでコンピュータを使うのであれば，今やったみたいにちまちま調整したりせず，総当たり的に探索できるのでは？
+
+\end{frame}
+
+\begin{frame}{方法2：全部の点を調べる（全探索）}
+各決定変数について10通りの値を試し，すべての組合せで損失を計算して比べる．
+\begin{columns}[c]
+\begin{column}{0.5\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.85]
+  \foreach \i in {0,...,9} \node[pt, inner sep=0.8pt] at (0.25*\i,2.9) {};
+  \node[font=\scriptsize, right] at (2.5,2.9) {1個：10回};
+  \foreach \i in {0,...,9} \foreach \j in {0,...,9} \node[pt, inner sep=0.6pt] at (0.25*\i,0.25*\j) {};
+  \node[font=\scriptsize, right] at (2.5,1.1) {2個：100回};
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.48\textwidth}
+\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{c|c}
+    決定変数の数 & 計算の回数 \\
+    \hline
+    1 & $10$ \\
+    2 & $10^2=100$ \\
+    3 & $10^3=1000$ \\
+    $n$ & $10^n$ \\
+    13,002 & ${\color{red} 10^{13002}}$
+\end{tabular}
+\end{column}
+\end{columns}
+\vspace{0.5em}
+決定変数が1個増えるたびに，計算の回数が10倍になる（{\color{red} 組合せ爆発}）．
+\end{frame}
+
+\begin{frame}{$10^{13002}$回はどのくらい無理か}
+\begin{itemize}
+    \item 1秒に10億回（$10^9$回）計算できると仮定．
+    \item 宇宙の年齢（約138億年，約$4.4\times10^{17}$秒）のあいだ計算し続けても，約$4.4\times10^{26}$回．
+    \item $10^{13002}$回には遠く及ばない．
+\end{itemize}
+\vspace{0.5em}
+\begin{alertblock}{さらに}
+    1つの決定変数につき10通りでは粗すぎる．2変数の例の地形にあった細い谷は，粗い格子では見逃してしまう．
+\end{alertblock}
+
+$\to$ コンピュータを使うとしても賢く使わなければならない．\\
+$\to$ そういえば1変数の場合（問3）で用いたような，「微分して$0$」を解くという手法はまだ試していないが？
+
+\end{frame}
+
+\begin{frame}{方法3：微分して$0$とおいた連立方程式を解く}
+    （結論のみ）
+\begin{itemize}
+    \item 2変数の例でさえ，$L(w,b)$を$w$で微分した式と$b$で微分した式を$0$とおくと$e$を含む連立方程式になり，式変形では解けない．\footnote{より詳しくは「解析的に解けない」「閉形式で求めることができない」などと言ったりもする．}
+    \item MNISTの場合は，13,002本の式からなる複雑な連立方程式になる．しかも非凸なので，仮に解が1つ見つかったとしてもそれが最適解に対応するものであるとは限らず，結局全ての解を求めた上で比べる必要がある．←無理
+\end{itemize}
+\end{frame}
+
+\begin{frame}{ほかの方法も考えてみる}
+\begin{itemize}
+    \item {\color{red} でたらめに試す}（ランダム探索）\\
+    決定変数が増えると良い点に当たる確率が急に下がり，全探索と同じ壁にぶつかる．
+    \vspace{0.3em}
+    \item {\color{red} つまみを1本ずつ調整する}\\
+    ほかを止めて1本だけ動かし，良くなったら採用する．案外使えるが，13,002本を順に回るのは遅い．
+    \vspace{0.3em}
+    \item \usui{13,002人で1本ずつつまみを持つ人海戦術}\\
+\end{itemize}
+\end{frame}
+
+
+%=========================================================
+% 第4部（目安28分）
+%=========================================================
+\section{NNにおける最適化③　効率的なアルゴリズム}
+
+\begin{frame}{坂を下る}
+今いる点を$x_n$とする．$f$の値をより小さくするような点に移動したい（移動先を$x_{n+1}$とする）．
+\begin{columns}[c]
+\begin{column}{0.52\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=6cm, height=5cm,
+    axis lines=middle,
+    xlabel={$x$}, ylabel={$y$},
+    xmin=-0.5, xmax=6.5, ymin=-0.5, ymax=10.5,
+    xtick=\empty, ytick=\empty,
+    ]
+  \addplot[blue, very thick, domain=0:6, samples=60] {x^2-6*x+10};
+  % x_n=1のとき（傾き-4）
+  \addplot[orange, thick, domain=0.2:1.9] {5-4*(x-1)};
+  \node[pt, orange] at (axis cs:1,5) {};
+  \node[orange, font=\tiny, anchor=east] at (axis cs:0.9,5) {$x_n$};
+  \draw[vec, orange] (axis cs:1,6.6) -- (axis cs:2.2,6.6);
+  \node[orange, font=\tiny] at (axis cs:1.6,7.4) {右へ};
+  % x_n=5のとき（傾き4）
+  \addplot[red, thick, domain=4.1:5.8] {5+4*(x-5)};
+  \node[pt, red] at (axis cs:5,5) {};
+  \node[red, font=\tiny, anchor=west] at (axis cs:5.1,5) {$x_n$};
+  \draw[vec, red] (axis cs:5,6.6) -- (axis cs:3.8,6.6);
+  \node[red, font=\tiny] at (axis cs:4.4,7.4) {左へ};
+\end{axis}
+\end{tikzpicture}
+
+{\scriptsize $x_n$が左にある場合（橙）と右にある場合（赤）}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{itemize}
+    \item 接線の傾き$f'(x_n)$が{\color{orange} 負}なら，右へ進むと下る．
+    \item 接線の傾き$f'(x_n)$が{\color{red} 正}なら，左へ進むと下る．
+\end{itemize}
+\vspace{0.5em}
+どちらも「{\color{red} 傾きと逆向き}に進むと下る」とまとめられる．\\[0.5em]
+方程式$f'(x)=0$を解かなくても，今いる点$x_n$での傾きだけで，下る向きが分かる．
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{勾配降下法（変数が1個の場合）}
+\begin{block}{勾配降下法}
+    初期値$x_0$を決め，$n=0,1,2,\dots$について次を繰り返す．
+    \[ x_{n+1}=x_n-{\color{red}\eta}\,f'(x_n) \]
+\end{block}
+\begin{itemize}
+    \item $\eta$（イータ）は正の定数で，{\color{red} 学習率}\footnote{最適化の分野では，同じものを「ステップ幅」などと呼ぶ．}という．
+    \item 傾きと逆向きに，その大きさに比例した分だけ進んだ点を次の点にする．これを繰り返す．
+    \item 第3部の7変数の方の例でやったことを式にしたもの．
+\end{itemize}
+\end{frame}
+
+\begin{frame}{問1で試す}
+$f(x)=x^2-6x+10$だったので$f'(x)=2(x-3)$．このとき勾配降下法の式は
+\[ x_{n+1}=x_n-2\eta(x_n-3)\quad\text{すなわち}\quad x_{n+1}-3=(1-2\eta)(x_n-3) \]
+だから，勾配降下法が生成する$\{x_n\}$に関して，$x_n-3$は{\color{red} 公比$1-2\eta$の等比数列}となる．特に$x_0=0$とすると$x_n=3-3(1-2\eta)^n$を得る．
+\begin{itemize}
+    \item $|1-2\eta|<1$，すなわち$0<\eta<1$なら，$(1-2\eta)^n$は$0$に近づき，$x_n$は最小の点$3$に{\color{red} 収束}\footnote{$n$を大きくすると，限りなく近づくこと（数IIIの数列の極限）．例えば$0.8$を何回も掛けると，$0.8,\ 0.64,\ 0.512,\ \dots$と$0$に近づいていく．}する．
+    \item $\eta$が大きすぎると，$x_n$は振動しながら離れていく（{\color{red} 発散}）．
+\end{itemize}
+\end{frame}
+
+\begin{frame}{学習率による違い}
+\begin{columns}[c]
+\begin{column}{0.56\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=6.4cm, height=5.4cm,
+    xlabel={$n$}, ylabel={$x_n$},
+    xmin=0, xmax=8, ymin=-4, ymax=11,
+    xtick={0,...,8},
+    tick label style={font=\tiny},
+    label style={font=\scriptsize},
+    legend style={font=\tiny, at={(0.5,1.03)}, anchor=south, legend columns=3},
+    ]
+  \addplot[gray, dashed, domain=0:8] {3};
+  \addlegendentry{$x=3$}
+  \addplot[blue, thick, mark=*, mark size=1pt] coordinates {(0,0) (1,0.6) (2,1.08) (3,1.464) (4,1.771) (5,2.017) (6,2.214) (7,2.371) (8,2.497)};
+  \addlegendentry{$\eta=0.1$}
+  \addplot[green!50!black, thick, mark=*, mark size=1pt] coordinates {(0,0) (1,3) (2,3) (3,3) (4,3) (5,3) (6,3) (7,3) (8,3)};
+  \addlegendentry{$\eta=0.5$}
+  \addplot[orange, thick, mark=*, mark size=1pt] coordinates {(0,0) (1,5.4) (2,1.08) (3,4.536) (4,1.771) (5,3.983) (6,2.214) (7,3.629) (8,2.497)};
+  \addlegendentry{$\eta=0.9$}
+  \addplot[red, thick, mark=*, mark size=1pt] coordinates {(0,0) (1,6.6) (2,-1.32) (3,8.184) (4,-3.221) (5,10.465)};
+  \addlegendentry{$\eta=1.1$}
+\end{axis}
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.42\textwidth}
+\small
+\begin{itemize}
+    \item $\eta=0.1$：ゆっくり近づく．
+    \item $\eta=0.5$：1歩で着く（公比$0$）．
+    \item $\eta=0.9$：$3$をまたいで振動しながら近づく．
+    \item $\eta=1.1$：振動しながら離れていく．
+\end{itemize}
+\vspace{0.5em}
+学習率は小さすぎると遅く，大きすぎると行き過ぎる．
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{問3（非凸な場合）で勾配降下法を試す}
+\begin{columns}[c]
+\begin{column}{0.54\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=6.2cm, height=5.6cm,
+    axis lines=middle,
+    xlabel={$x$}, ylabel={$y$},
+    xmin=-2.2, xmax=3.2, ymin=-36, ymax=36,
+    xtick={-2,-1,0.5,2}, ytick=\empty,
+    tick label style={font=\tiny},
+    ]
+  \addplot[blue!60, thick, domain=-2:2.95, samples=120] {3*x^4-4*x^3-12*x^2};
+  \addplot[orange, only marks, mark=*, mark size=1.3pt] coordinates {(-2,32) (-1.04,-4.97) (-1.025,-4.99) (-1.016,-5.00)};
+  \draw[vec, orange] (axis cs:-1.95,29) -- (axis cs:-1.1,-1.5);
+  \addplot[red, only marks, mark=*, mark size=1.3pt] coordinates {(0.5,-3.31) (0.635,-5.38) (0.805,-8.60) (1.013,-13.32) (1.255,-19.36) (1.508,-25.49) (1.731,-29.77) (1.884,-31.54) (1.960,-31.94)};
+  \node[orange, font=\tiny, anchor=west] at (axis cs:-1.85,26) {$x_0=-2$から};
+  \node[red, font=\tiny, anchor=west] at (axis cs:0.6,2) {$x_0=0.5$から};
+\end{axis}
+\end{tikzpicture}
+
+{\scriptsize $\eta=0.01$．点は$x_0,x_1,x_2,\dots$}
+\end{column}
+\begin{column}{0.44\textwidth}
+\begin{itemize}
+    \item $x_0=-2$から始めると，極小の点$x=-1$に収束する．
+    \item $x_0=0.5$から始めると，最小の点$x=2$に収束する．
+\end{itemize}
+\vspace{0.5em}
+非凸な関数では，{\color{red} 初期値によって行き先が変わる}．\\[0.3em]
+最小ではない極小の点（{\color{red} 局所的最小解}）で止まることもある．
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{変数が2個以上の場合}
+\small
+2変数の例$L(w,b)$で，今いる点$(w_n,b_n)$から，$w$と$b$をそれぞれどちらにどれだけ動かせばよいかを知りたい．
+\begin{block}{1つだけ少しずらして，増加量の比を計算する}
+    \[ \frac{L(w_n+h,\,b_n)-L(w_n,\,b_n)}{h},\qquad \frac{L(w_n,\,b_n+h)-L(w_n,\,b_n)}{h} \]
+    \vspace{-0.3em}
+    \centering{\footnotesize （$h$は小さい数．例えば$0.001$）}
+\end{block}
+\begin{itemize}
+    \item 比が正ならそのつまみを減らす向きに，負なら増やす向きに動かすと，損失が減る．比の大きさは，どれだけ動かすかの目安になる．
+    \item これは1変数の微分係数$f'(a)=\displaystyle \lim_{h\to0}\frac{f(a+h)-f(a)}{h}$と同じ計算で，実質的に{\color{red} 傾き}を求めている．
+    \item $h\to0$とした極限を{\color{red} 偏微分}といい，$\partial L/\partial w$，$\partial L/\partial b$と書く\footnote{$\partial$は「ディー」ではなく「デル」などと読む．}．第3部のデモで表示した「傾き」は，これのこと．
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{偏微分と勾配}
+偏微分は，ほかの変数を定数とみて微分すれば計算できる．
+\begin{exampleblock}{例：$f(x,y)=x^2+2y^2$}
+    \[ \frac{\partial f}{\partial x}=2x\quad(y\text{は定数とみる}),\qquad \frac{\partial f}{\partial y}=4y\quad(x\text{は定数とみる}) \]
+\end{exampleblock}
+\begin{itemize}
+    \item 偏微分を並べたもの$\nabla f=\bigl(\frac{\partial f}{\partial x},\frac{\partial f}{\partial y}\bigr)$を{\color{red} 勾配}という．
+    \item 勾配はその点で{\color{red} 最も急に上る向き}を表す矢印．逆向きの$-\nabla f$が最も急に下る向き．
+\end{itemize}
+\begin{block}{勾配降下法（変数が2個の場合）}
+    \[ w_{n+1}=w_n-\eta\,\frac{\partial L}{\partial w}(w_n,b_n),\qquad b_{n+1}=b_n-\eta\,\frac{\partial L}{\partial b}(w_n,b_n) \]
+\end{block}
+\end{frame}
+
+\begin{frame}{2変数の例で試す}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[lossmap, width=5.6cm, height=5.6cm, title={\scriptsize $\eta=2$（300回）}]
+  \lossheatmap
+  \addplot3[red, thick, mark=*, mark size=0.6pt] coordinates {(-10.00,4.00,2.6) (-9.28,4.55,2.6) (-8.79,4.52,2.6) (-8.29,4.36,2.6) (-7.71,4.15,2.6) (-7.03,3.90,2.6) (-6.22,3.61,2.6) (-5.29,3.21,2.6) (-4.30,2.63,2.6) (-3.21,1.91,2.6) (-2.01,1.18,2.6) (-0.82,0.52,2.6) (0.21,-0.03,2.6) (1.01,-0.45,2.6) (1.62,-0.77,2.6) (2.08,-1.01,2.6) (2.43,-1.19,2.6) (2.69,-1.32,2.6) (2.89,-1.43,2.6) (3.04,-1.51,2.6) (3.16,-1.57,2.6) (3.26,-1.62,2.6) (3.33,-1.66,2.6) (3.39,-1.69,2.6) (3.44,-1.71,2.6) (3.47,-1.73,2.6) (3.50,-1.75,2.6) (3.53,-1.76,2.6) (3.55,-1.77,2.6) (3.56,-1.78,2.6) (3.57,-1.79,2.6) (3.58,-1.79,2.6) (3.59,-1.80,2.6) (3.60,-1.80,2.6) (3.60,-1.80,2.6) (3.61,-1.80,2.6) (3.61,-1.80,2.6) (3.61,-1.81,2.6) (3.61,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6)};
+  \addplot3[only marks, mark=*, white, mark size=1.4pt] coordinates {(-10,4,2.6)};
+\end{axis}
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.5\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[lossmap, width=5.6cm, height=5.6cm, title={\scriptsize $\eta=8$（60回）}]
+  \lossheatmap
+  \addplot3[red, thick, mark=*, mark size=0.6pt] coordinates {(-10.00,4.00,2.6) (-9.39,4.60,2.6) (-9.06,4.67,2.6) (-8.77,4.57,2.6) (-8.47,4.44,2.6) (-8.13,4.31,2.6) (-7.76,4.16,2.6) (-7.34,4.01,2.6) (-6.87,3.84,2.6) (-6.34,3.65,2.6) (-5.77,3.44,2.6) (-5.14,3.17,2.6) (-4.51,2.80,2.6) (-3.85,2.34,2.6) (-3.13,1.85,2.6) (-2.33,1.37,2.6) (-1.52,0.90,2.6) (-0.70,0.48,2.6) (-0.01,0.02,2.6) (0.75,-0.05,2.6) (0.72,-1.37,2.6) (2.85,1.70,2.6) (2.34,0.05,2.6) (1.20,-3.20,2.6) (2.49,-1.20,2.6) (2.63,-1.38,2.6) (2.96,-1.13,2.6) (2.54,-2.30,2.6) (4.46,0.69,2.6) (3.83,-1.60,2.6) (3.40,-2.46,2.6) (4.71,-0.29,2.6) (3.79,-3.28,2.6) (5.72,-0.28,2.6) (4.97,-3.03,2.6) (5.40,-1.98,2.6) (4.74,-3.15,2.6) (5.58,-1.54,2.6) (4.79,-3.49,2.6) (6.05,-1.35,2.6) (5.27,-3.63,2.6) (6.21,-1.91,2.6) (5.53,-3.42,2.6) (5.92,-2.40,2.6) (5.36,-3.12,2.6) (5.54,-2.40,2.6) (5.04,-2.95,2.6) (5.30,-2.15,2.6) (4.73,-2.99,2.6) (5.35,-1.69,2.6) (4.58,-3.34,2.6) (5.87,-1.17,2.6) (5.05,-3.64,2.6) (6.24,-1.61,2.6) (5.51,-3.57,2.6) (6.11,-2.28,2.6) (5.51,-3.22,2.6) (5.68,-2.50,2.6) (5.21,-2.98,2.6) (5.35,-2.32,2.6) (4.86,-2.90,2.6)};
+  \addplot3[only marks, mark=*, white, mark size=1.4pt] coordinates {(-10,4,2.6)};
+\end{axis}
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\begin{itemize}
+    \item 初期値$(w_0,b_0)=(-10,4)$（白い点）から，坂を下って谷に入り，最小の点に近づく．
+    \item 学習率が大きいと，細い谷を左右にまたいでジグザグに進む．
+\end{itemize}
+\end{frame}
+
+\begin{frame}{デモ：傾きの$-\eta$倍だけ進む}
+第3部の7変数のデモで，「傾きの$-\eta$倍だけ進む」を押すと，学習率$\eta$を手動で動かす勾配降下法を体験できる．\\
+\vspace{0.5em}
+確かめたいこと
+\begin{itemize}
+    \item $\eta$が小さいうちは，$\eta$を大きくするほど損失が減る．
+    \item $\eta$を大きくしすぎると，損失はかえって増える．
+\end{itemize}
+{$\to$ 勾配降下法の1歩は，この$\eta$を決めてその点に移ることにあたる．}
+\end{frame}
+
+\begin{frame}{決定変数が13,002個の場合}
+\begin{block}{勾配降下法（一般の場合）}
+    すべての決定変数をまとめて$\theta=(W^{(1)},W^{(2)},W^{(3)},b^{(1)},b^{(2)},b^{(3)})$と書くと
+    \[ \theta_{n+1}=\theta_n-\eta\,\nabla L(\theta_n) \]
+\end{block}
+\begin{itemize}
+    \item 勾配$\nabla L(\theta_n)$は13,002個の偏微分（傾き）を並べたもの．
+    \item やることは1変数や2変数の場合と同じだが，数値的に近似計算するには13,003回ほど損失を計算する必要があり少し重い．
+    \item 一方，「$\nabla L$を解析的に求めてそれに$\theta_n$を代入する」方法はより現実味がなさそうに思えるが，実は{\color{red} 誤差逆伝播法}というアルゴリズムがあり，それを用いると高速に求めることができる．
+    \footnote{興味を持った人向けの補足として，誤差逆伝播法はかなりネーミングが悪いので注意した方が良い．勾配ならまだしも少なくとも誤差は伝播していない．また逆伝播が早い理由は「微分の連鎖律をうまく使っているから」というより「損失$L$が極端な高次元(通常13,002どころではない)から1次元への写像だから」の方が本質的だと思われるが，前者ばかり取り沙汰されている印象がある．}
+\end{itemize}
+
+\end{frame}
+
+
+\begin{frame}{工夫：確率的勾配降下法}
+$k$個目の教師データについての損失を$\ell_k(\theta)$と書くと，MNISTの損失は$L(\theta)=\sum_{k=1}^{60000}\ell_k(\theta)$．
+\setlength{\abovedisplayskip}{2pt}\setlength{\belowdisplayskip}{2pt}
+\begin{block}{勾配降下法：1歩ごとに6万個すべてで計算する（重い）}
+    \[ \theta_{n+1}=\theta_n-\eta\sum_{k={\color{red}1}}^{{\color{red}60000}}\nabla\ell_k(\theta_n) \]
+\end{block}
+\begin{block}{確率的勾配降下法：1歩ごとに{\color{red} ランダムに選んだ一部}だけで計算する}
+    \[ \theta_{n+1}=\theta_n-\eta\sum_{k={\color{red}5101}}^{{\color{red}5200}}\nabla\ell_k(\theta_n) \]
+\end{block}
+{\small 選んだ一部を{\color{red} ミニバッチ}という（この例では5101〜5200個目の100個）\footnote{和の項数が600分の1になる分は，学習率$\eta$の大きさで調整する．}．
+勾配の見積もりは真値から少しずれるが，1歩の計算がずっと軽い．\par}
+\end{frame}
+
+\begin{frame}{2変数の例で比べる}
+\begin{columns}[T]
+\begin{column}{0.54\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[lossmap, width=6.4cm, height=6.6cm]
+  \lossheatmap
+  \addplot3[red, thick, mark=*, mark size=0.5pt] coordinates {(-10.00,4.00,2.6) (-9.33,4.67,2.6) (-9.01,4.56,2.6) (-9.16,3.59,2.6) (-9.30,1.98,2.6) (-9.38,0.69,2.6) (-9.26,0.96,2.6) (-9.18,0.66,2.6) (-9.12,0.60,2.6) (-9.10,0.37,2.6) (-9.08,0.23,2.6) (-8.87,0.55,2.6) (-8.96,0.02,2.6) (-8.90,-0.00,2.6) (-8.74,0.19,2.6) (-8.67,0.13,2.6) (-8.60,0.08,2.6) (-8.49,0.12,2.6) (-8.34,0.21,2.6) (-8.26,0.11,2.6) (-8.07,0.24,2.6) (-7.98,0.15,2.6) (-7.85,0.24,2.6) (-7.64,0.61,2.6) (-7.44,0.39,2.6) (-7.14,0.52,2.6) (-6.97,0.50,2.6) (-6.69,0.52,2.6) (-6.74,-0.04,2.6) (-6.72,-0.30,2.6) (-6.73,-0.57,2.6) (-6.57,-0.28,2.6) (-6.29,0.06,2.6) (-6.14,-0.00,2.6) (-5.96,0.10,2.6) (-5.65,0.14,2.6) (-5.49,0.04,2.6) (-3.76,2.76,2.6) (-3.17,3.33,2.6) (-3.77,1.30,2.6) (-3.16,1.98,2.6) (-2.23,2.96,2.6) (-1.98,3.20,2.6) (-2.73,1.11,2.6) (-3.16,-0.79,2.6) (-2.27,0.64,2.6) (-2.03,-0.15,2.6) (-0.88,0.72,2.6) (-0.36,-0.25,2.6) (0.22,0.48,2.6) (0.74,1.19,2.6) (0.73,0.82,2.6) (0.06,-1.77,2.6) (1.43,0.20,2.6) (1.23,-0.84,2.6) (1.44,-1.52,2.6) (1.94,-0.92,2.6) (1.01,-2.61,2.6) (2.84,0.22,2.6) (2.40,-1.24,2.6) (2.69,-0.74,2.6) (3.05,-0.23,2.6) (2.95,-0.38,2.6) (3.60,-0.27,2.6) (3.44,-0.65,2.6) (3.05,-2.16,2.6) (3.09,-2.15,2.6) (3.62,-0.94,2.6) (3.82,-1.68,2.6) (4.14,-1.19,2.6) (3.43,-2.44,2.6) (4.28,-1.09,2.6) (4.57,-0.34,2.6) (4.42,-0.95,2.6) (3.63,-2.57,2.6) (4.00,-2.24,2.6)};
+  \addplot3[white, thick] coordinates {(-10.00,4.00,2.6) (-9.28,4.55,2.6) (-8.79,4.52,2.6) (-8.29,4.36,2.6) (-7.71,4.15,2.6) (-7.03,3.90,2.6) (-6.22,3.61,2.6) (-5.29,3.21,2.6) (-4.30,2.63,2.6) (-3.21,1.91,2.6) (-2.01,1.18,2.6) (-0.82,0.52,2.6) (0.21,-0.03,2.6) (1.01,-0.45,2.6) (1.62,-0.77,2.6) (2.08,-1.01,2.6) (2.43,-1.19,2.6) (2.69,-1.32,2.6) (2.89,-1.43,2.6) (3.04,-1.51,2.6) (3.16,-1.57,2.6) (3.26,-1.62,2.6) (3.33,-1.66,2.6) (3.39,-1.69,2.6) (3.44,-1.71,2.6) (3.47,-1.73,2.6) (3.50,-1.75,2.6) (3.53,-1.76,2.6) (3.55,-1.77,2.6) (3.56,-1.78,2.6) (3.57,-1.79,2.6) (3.58,-1.79,2.6) (3.59,-1.80,2.6) (3.60,-1.80,2.6) (3.60,-1.80,2.6) (3.61,-1.80,2.6) (3.61,-1.80,2.6) (3.61,-1.81,2.6) (3.61,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6) (3.62,-1.81,2.6)};
+  \addplot3[only marks, mark=*, white, mark size=1.4pt] coordinates {(-10,4,2.6)};
+\end{axis}
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.46\textwidth}
+\small
+\begin{itemize}
+    \item {\color{black!60} 白}：勾配降下法（4個のデータすべてを使う，$\eta=2$）
+    \item {\color{red} 赤}：確率的勾配降下法（ランダムに選んだ2個だけを使う，$\eta=3$）
+\end{itemize}
+\vspace{0.5em}
+3Blue1Brownは，慎重に一歩ずつ下る人と，ふらつきながらも速足で下る人にたとえている．なお，赤にはふらつくおかげで局所的最適解にはまりづらいなど，別のメリットもある．
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{さらなる工夫（名前だけ）}
+実際のNNの学習では，確率的勾配降下法をさらに改良した方法がよく使われる．
+\begin{itemize}
+    \item {\color{red} Momentum}（モーメンタム）\\
+    転がるボールのように，それまで進んできた向きの勢いを残して進む．
+    \vspace{0.5em}
+    \item {\color{red} Adam}（アダム）\\
+    決定変数ごとに1歩の大きさを自動で調整する．
+\end{itemize}
+\vspace{1em}
+どれも「勾配（その点におけるグラフの傾き）と逆向きに進む」という基本は同じ．
+\end{frame}
+
+
+%=========================================================
+\section{まとめ}
+
+\begin{frame}{まとめ}
+\begin{itemize}
+    \item 最適化問題は「制約のもとで目的関数を最小にする決定変数を探す」問題．凸か非凸か，制約があるかで性質が変わる．
+    \item NNの学習は，損失を目的関数，重みとバイアスを決定変数とする{\color{red} 制約なし・非凸}の最適化問題．MNISTの例では決定変数が13,002個．
+    \item 全探索は組合せ爆発で使えないし，数値計算は工夫しないと重い．
+    \item {\color{red} 勾配降下法}：勾配と逆向きに少しずつ進む．勾配自体の計算は{\color{red} 誤差逆伝播法}などでうまくやる．
+    \item {\color{red} 確率的勾配降下法}：データの一部で勾配を見積もり，1歩を軽くする．
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{参考文献}
+\small
+\begin{itemize}
+\setlength{\itemsep}{6pt}
+\item[] \textbf{[3Blue1Brown]} G.~Sanderson, Neural Networks（動画シリーズ）.\\
+\url{https://www.3blue1brown.com/topics/neural-networks}
+    \begin{itemize}
+        \item 第1章 But what is a neural network?
+        \item 第2章 Gradient descent, how neural networks learn
+        \item 第4章 What is backpropagation really doing?（後半に確率的勾配降下法）
+        \item 第5章 Backpropagation calculus
+    \end{itemize}
+\item[] \textbf{[MNIST]} Y.~LeCun, C.~Cortes, and C.~J.~C.~Burges. The MNIST database of handwritten digits.
+\end{itemize}
+\end{frame}
+
+%=========================================================
+% 付録
+%=========================================================
+\appendix
+
+\begin{frame}
+\vfill
+\begin{center}
+    {\Large\bfseries\color{structure.fg} 付録}
+\end{center}
+\vfill
+\end{frame}
+
+\begin{frame}{MNIST以外の機械学習のタスク}
+\footnotesize
+\setlength{\abovedisplayskip}{2pt}\setlength{\belowdisplayskip}{2pt}
+第1部の表の欄ごとに1つずつ例を挙げる（導出は略）．
+\begin{block}{線形回帰（制約なし・凸）}
+    部屋の広さ$x_n$から家賃$y_n$を予測する直線$y=wx+b$を求める．
+    \[ \text{Minimize}\quad \sum_{n=1}^{N}\bigl(y_n-(wx_n+b)\bigr)^2 \]
+\end{block}
+\begin{block}{サポートベクターマシン（制約あり・凸）}
+    2種類のデータ（$t_n=\pm1$）を，できるだけ広い幅で分ける境界線$\bm{w}\cdot\bm{x}+b=0$を引く．
+    \[ \text{Minimize}\quad \|\bm{w}\|^2\qquad \text{s.t.}\quad t_n(\bm{w}\cdot\bm{x}_n+b)\geq1\quad(n=1,\dots,N) \]
+\end{block}
+\begin{block}{クラスタリング：$k$-means（制約なし・非凸）}
+    似たデータ同士を$K$個のグループに分ける．各グループの代表点$\bm{\mu}_1,\dots,\bm{\mu}_K$を求める．
+    \[ \text{Minimize}\quad \sum_{n=1}^{N}\min_{k=1,\dots,K}\|\bm{x}_n-\bm{\mu}_k\|^2 \]
+\end{block}
+\end{frame}
+
+\end{document}
